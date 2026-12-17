@@ -266,6 +266,9 @@ class TicketingApiTest extends TestCase
             $table->foreignId('evenement_id');
             $table->dateTime('date_affectation');
             $table->dateTime('date_fin')->nullable();
+$table->dateTime('date_decision')->nullable();
+$table->text('motif_refus')->nullable();
+$table->dateTime('date_revocation')->nullable();
             $table->string('statut')->default('EN_ATTENTE');
             $table->timestamps();
             $table->unique(['agent_id', 'evenement_id']);
@@ -323,3 +326,4 @@ class TicketingApiTest extends TestCase
         });
     }
 }
+

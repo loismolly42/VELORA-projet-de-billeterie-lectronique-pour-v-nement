@@ -1,31 +1,21 @@
-<?php
+\<?php
 
 namespace App\Modules\AgentServices\Http\Requests;
 
-use App\Models\User;
-use App\Modules\AgentServices\Models\AffectationAgent;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateAffectationAgentRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        $affectation = $this->route('affectation_agent');
+&#x20;   /\*\*
+&#x20;    \* La modification directe des affectations est interdite.
+&#x20;    \*/
+&#x20;   public function authorize(): bool
+&#x20;   {
+&#x20;       return false;
+&#x20;   }
 
-        return $affectation instanceof AffectationAgent
-            && $this->user() instanceof User
-            && $this->user()->can('update', $affectation);
-    }
-
-    /**
-     * @return array<string, array<int, string>>
-     */
-    public function rules(): array
-    {
-        return [
-            'date_affectation' => ['sometimes', 'required', 'date'],
-            'date_fin' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_affectation'],
-            'statut' => ['sometimes', 'required', 'string', 'max:255'],
-        ];
-    }
+&#x20;   public function rules(): array
+&#x20;   {
+&#x20;       return [];
+&#x20;   }
 }

@@ -23,41 +23,85 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    // Authentification
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:5,1');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
+
         Route::post('/logout', [AuthController::class, 'logout']);
 
         Route::get('/user', function (Request $request) {
             return new UserResource($request->user()->load('roles'));
         });
 
+        // Organisations et événements
         Route::apiResource('/organisations', OrganisationController::class);
         Route::apiResource('/evenements', EvenementController::class);
+
+        // Commercial
         Route::apiResource('/packs', PackController::class);
         Route::apiResource('/commandes', CommandeController::class);
+
+        // Gestion des invités
         Route::apiResource('/invites', InviteController::class);
+
+        // Modèles et invitations
         Route::apiResource('/modeles-invitations', ModeleInvitationController::class)
             ->parameters(['modeles-invitations' => 'modele_invitation']);
+
         Route::apiResource('/invitations', InvitationController::class);
+
+        // Billetterie et contrôle d'accès
         Route::post('/billets/{billet}/scan', [BilletController::class, 'scan']);
         Route::apiResource('/billets', BilletController::class);
+
+        // Historique des actions
         Route::get('/historique-actions', [HistoriqueActionController::class, 'index']);
         Route::get('/historique-actions/{historiqueAction}', [HistoriqueActionController::class, 'show']);
+
+        // Gestion des agents
         Route::apiResource('/agents', AgentController::class)
             ->parameters(['agents' => 'agent']);
+
+        // Affectations des utilisateurs aux événements
         Route::apiResource('/affectations-agents', AffectationAgentController::class)
             ->parameters(['affectations-agents' => 'affectation_agent']);
+
+        Route::post(
+            '/affectations-agents/{affectation_agent}/valider',
+            [AffectationAgentController::class, 'valider']
+        );
+
+        Route::post(
+            '/affectations-agents/{affectation_agent}/refuser',
+            [AffectationAgentController::class, 'refuser']
+        );
+
+        Route::post(
+            '/affectations-agents/{affectation_agent}/revoquer',
+            [AffectationAgentController::class, 'revoquer']
+        );
+
+        // Demandes commerciales de services d'agents
         Route::apiResource('/demandes-agents', DemandeAgentController::class)
             ->parameters(['demandes-agents' => 'demande_agent']);
+
+        // Journaux des scans
         Route::apiResource('/journaux-scans', JournalScanController::class)
             ->only(['index', 'show'])
             ->parameters(['journaux-scans' => 'journal_scan']);
+
+        // Paiements
         Route::apiResource('/paiements', PaiementController::class)
             ->only(['index', 'show'])
             ->parameters(['paiements' => 'paiement']);
 
+        // Administration
         Route::middleware('admin')->group(function () {
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/roles', RoleController::class);

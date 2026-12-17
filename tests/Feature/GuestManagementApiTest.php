@@ -197,10 +197,16 @@ class GuestManagementApiTest extends TestCase
 
         Schema::create('affectations_agents', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('agent_id');
+            $table->foreignId('agent_id')->nullable();
+            $table->foreignId('utilisateur_id')->nullable();
+            $table->foreignId('demandeur_id')->nullable();
+            $table->foreignId('validateur_id')->nullable();
             $table->foreignId('evenement_id');
             $table->dateTime('date_affectation');
             $table->dateTime('date_fin')->nullable();
+            $table->dateTime('date_decision')->nullable();
+            $table->text('motif_refus')->nullable();
+            $table->dateTime('date_revocation')->nullable();
             $table->string('statut')->default('EN_ATTENTE');
             $table->timestamps();
             $table->unique(['agent_id', 'evenement_id']);
@@ -223,3 +229,4 @@ class GuestManagementApiTest extends TestCase
         });
     }
 }
+

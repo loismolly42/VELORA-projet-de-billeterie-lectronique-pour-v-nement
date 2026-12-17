@@ -26,6 +26,7 @@ class AgentServicesApiTest extends TestCase
         $admin = $this->userWithRole('ADMIN');
         $agentUser = $this->userWithRole('AGENT');
         $organizer = $this->userWithRole('ORGANISATEUR');
+
         Sanctum::actingAs($admin);
 
         $agent = $this->postJson('/api/v1/agents', [
@@ -42,22 +43,28 @@ class AgentServicesApiTest extends TestCase
         ])->assertUnprocessable();
 
         Sanctum::actingAs($agentUser);
+
         $this->getJson('/api/v1/agents')
             ->assertOk()
             ->assertJsonCount(1, 'data');
+
         $this->patchJson('/api/v1/agents/'.$agent['id'], [
             'informations_complementaires' => ['zone' => 'PARKING'],
         ])->assertOk()
             ->assertJsonPath('data.informations_complementaires.zone', 'PARKING');
+
         $this->patchJson('/api/v1/agents/'.$agent['id'], [
             'statut' => 'INACTIF',
         ])->assertUnprocessable();
+
         $this->deleteJson('/api/v1/agents/'.$agent['id'])->assertForbidden();
 
         Sanctum::actingAs($admin);
+
         $this->patchJson('/api/v1/agents/'.$agent['id'], [
             'statut' => 'INACTIF',
-        ])->assertOk()->assertJsonPath('data.statut', 'INACTIF');
+        ])->assertOk()
+            ->assertJsonPath('data.statut', 'INACTIF');
     }
 
     public function test_organizer_requests_agents_for_owned_events_and_admin_approves_them(): void
@@ -65,8 +72,10 @@ class AgentServicesApiTest extends TestCase
         $admin = $this->userWithRole('ADMIN');
         $organizer = $this->userWithRole('ORGANISATEUR');
         $otherOrganizer = $this->userWithRole('ORGANISATEUR');
+
         $eventId = $this->createEvent($organizer);
         $otherEventId = $this->createEvent($otherOrganizer);
+
         Sanctum::actingAs($organizer);
 
         $demand = $this->postJson('/api/v1/demandes-agents', [
@@ -89,68 +98,190 @@ class AgentServicesApiTest extends TestCase
             'date_fin' => '2027-01-10 23:00:00',
             'lieu_mission' => 'Entrée principale',
         ])->assertUnprocessable();
+
         $this->patchJson('/api/v1/demandes-agents/'.$demand['id'], [
             'statut' => 'APPROUVEE',
         ])->assertUnprocessable();
 
         Sanctum::actingAs($admin);
+
         $this->patchJson('/api/v1/demandes-agents/'.$demand['id'], [
             'statut' => 'APPROUVEE',
             'montant' => 50000,
         ])->assertOk()
             ->assertJsonPath('data.statut', 'APPROUVEE')
             ->assertJsonPath('data.montant', '50000.00');
+
         $this->getJson('/api/v1/demandes-agents')
             ->assertOk()
             ->assertJsonCount(1, 'data');
 
-        DB::table('paiements')->insert(['demande_agent_id' => $demand['id']]);
-        $this->deleteJson('/api/v1/demandes-agents/'.$demand['id'])->assertConflict();
+        DB::table('paiements')->insert([
+            'demande_agent_id' => $demand['id'],
+        ]);
+
+        $this->deleteJson('/api/v1/demandes-agents/'.$demand['id'])
+            ->assertConflict();
     }
 
-    public function test_admin_assigns_active_agents_and_agents_and_organizers_can_only_read_scoped_assignments(): void
+    public function test_organizer_requests_user_assignments_and_admin_manages_them(): void
     {
         $admin = $this->userWithRole('ADMIN');
         $organizer = $this->userWithRole('ORGANISATEUR');
+
         $eventId = $this->createEvent($organizer);
-        $agentUser = $this->userWithRole('AGENT');
-        $agentId = $this->createAgent($agentUser);
-        Sanctum::actingAs($admin);
+        $assignedUser = User::factory()->create();
+
+        // L'organisateur demande l'affectation d'un utilisateur.
+        Sanctum::actingAs($organizer);
 
         $assignment = $this->postJson('/api/v1/affectations-agents', [
-            'agent_id' => $agentId,
+            'utilisateur_id' => $assignedUser->id,
+            'evenement_id' => $eventId,
+        ])->assertCreated()
+            ->assertJsonPath('data.utilisateur_id', $assignedUser->id)
+            ->assertJsonPath('data.demandeur_id', $organizer->id)
+            ->assertJsonPath('data.statut', 'EN_ATTENTE')
+            ->json('data');
+
+        // L'administrateur valide la demande.
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/v1/affectations-agents/'.$assignment['id'].'/valider'
+        )->assertOk()
+            ->assertJsonPath('data.statut', 'ACTIF')
+            ->assertJsonPath('data.validateur_id', $admin->id);
+
+        // L'utilisateur affecté consulte ses affectations.
+        Sanctum::actingAs($assignedUser);
+
+        $this->getJson('/api/v1/affectations-agents')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // L'utilisateur ne peut pas modifier lui-même son affectation.
+        $this->patchJson('/api/v1/affectations-agents/'.$assignment['id'], [
+            'statut' => 'TERMINEE',
+        ])->assertStatus(405);
+
+        $this->deleteJson('/api/v1/affectations-agents/'.$assignment['id'])
+            ->assertStatus(405);
+
+        // L'organisateur consulte les affectations de son événement.
+        Sanctum::actingAs($organizer);
+
+        $this->getJson('/api/v1/affectations-agents')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // L'administrateur affecte directement un autre utilisateur.
+        $secondUser = User::factory()->create();
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson('/api/v1/affectations-agents', [
+            'utilisateur_id' => $secondUser->id,
+            'evenement_id' => $eventId,
+        ])->assertCreated()
+            ->assertJsonPath('data.utilisateur_id', $secondUser->id)
+            ->assertJsonPath('data.statut', 'ACTIF');
+    }
+
+    public function test_assignment_can_be_requested_again_after_rejection_and_revocation(): void
+    {
+        $admin = $this->userWithRole('ADMIN');
+        $organizer = $this->userWithRole('ORGANISATEUR');
+
+        $eventId = $this->createEvent($organizer);
+        $assignedUser = User::factory()->create();
+
+        // Première demande.
+        Sanctum::actingAs($organizer);
+
+        $firstAssignment = $this->postJson('/api/v1/affectations-agents', [
+            'utilisateur_id' => $assignedUser->id,
             'evenement_id' => $eventId,
         ])->assertCreated()
             ->assertJsonPath('data.statut', 'EN_ATTENTE')
             ->json('data');
 
-        $this->patchJson('/api/v1/affectations-agents/'.$assignment['id'], [
-            'statut' => 'ACTIF',
-        ])->assertOk()->assertJsonPath('data.statut', 'ACTIF');
+        Sanctum::actingAs($admin);
 
-        Sanctum::actingAs($agentUser);
-        $this->getJson('/api/v1/affectations-agents')
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
-        $this->patchJson('/api/v1/affectations-agents/'.$assignment['id'], [
-            'statut' => 'TERMINEE',
-        ])->assertForbidden();
+        // Refus de la première demande.
+        $this->postJson(
+            '/api/v1/affectations-agents/'.$firstAssignment['id'].'/refuser',
+            [
+                'motif_refus' => 'Demande non retenue pour cet événement.',
+            ]
+        )->assertOk()
+            ->assertJsonPath('data.statut', 'REFUSE')
+            ->assertJsonPath(
+                'data.motif_refus',
+                'Demande non retenue pour cet événement.'
+            )
+            ->assertJsonPath('data.validateur_id', $admin->id);
 
+        // Une nouvelle demande doit être possible après le refus.
         Sanctum::actingAs($organizer);
-        $this->getJson('/api/v1/affectations-agents')
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
-        $this->deleteJson('/api/v1/affectations-agents/'.$assignment['id'])
-            ->assertForbidden();
+
+        $secondAssignment = $this->postJson('/api/v1/affectations-agents', [
+            'utilisateur_id' => $assignedUser->id,
+            'evenement_id' => $eventId,
+        ])->assertCreated()
+            ->assertJsonPath('data.statut', 'EN_ATTENTE')
+            ->json('data');
+
+        Sanctum::actingAs($admin);
+
+        // Validation de la deuxième demande.
+        $this->postJson(
+            '/api/v1/affectations-agents/'.$secondAssignment['id'].'/valider'
+        )->assertOk()
+            ->assertJsonPath('data.statut', 'ACTIF')
+            ->assertJsonPath('data.validateur_id', $admin->id);
+
+        // Révocation de l'affectation active.
+        $this->postJson(
+            '/api/v1/affectations-agents/'.$secondAssignment['id'].'/revoquer'
+        )->assertOk()
+            ->assertJsonPath('data.statut', 'REVOQUE')
+            ->assertJsonPath('data.validateur_id', $admin->id);
+
+        // Une troisième demande doit être possible après la révocation.
+        Sanctum::actingAs($organizer);
+
+        $this->postJson('/api/v1/affectations-agents', [
+            'utilisateur_id' => $assignedUser->id,
+            'evenement_id' => $eventId,
+        ])->assertCreated()
+            ->assertJsonPath('data.statut', 'EN_ATTENTE');
+
+        // Les trois enregistrements doivent être conservés.
+        $this->assertDatabaseCount('affectations_agents', 3);
+
+        $this->assertDatabaseHas('affectations_agents', [
+            'id' => $firstAssignment['id'],
+            'statut' => 'REFUSE',
+            'motif_refus' => 'Demande non retenue pour cet événement.',
+        ]);
+
+        $this->assertDatabaseHas('affectations_agents', [
+            'id' => $secondAssignment['id'],
+            'statut' => 'REVOQUE',
+        ]);
     }
 
     public function test_scan_history_is_read_only_and_limited_to_accessible_events(): void
     {
         $organizer = $this->userWithRole('ORGANISATEUR');
+
         $eventId = $this->createEvent($organizer);
         $otherEventId = $this->createEvent($organizer);
+
         $agentUser = $this->userWithRole('AGENT');
         $agentId = $this->createAgent($agentUser);
+
         DB::table('affectations_agents')->insert([
             'agent_id' => $agentId,
             'evenement_id' => $eventId,
@@ -159,6 +290,7 @@ class AgentServicesApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
         $ticketId = DB::table('billets')->insertGetId([
             'code_unique' => (string) Str::uuid(),
             'type_billet' => 'STANDARD',
@@ -169,18 +301,26 @@ class AgentServicesApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
         $scanId = $this->createScan($eventId, $agentId, $ticketId);
         $otherScanId = $this->createScan($otherEventId, $agentId, $ticketId);
+
         Sanctum::actingAs($agentUser);
 
         $this->getJson('/api/v1/journaux-scans')
             ->assertOk()
             ->assertJsonCount(1, 'data');
+
         $this->getJson('/api/v1/journaux-scans/'.$scanId)->assertOk();
-        $this->getJson('/api/v1/journaux-scans/'.$otherScanId)->assertForbidden();
-        $this->postJson('/api/v1/journaux-scans', [])->assertStatus(405);
+
+        $this->getJson('/api/v1/journaux-scans/'.$otherScanId)
+            ->assertForbidden();
+
+        $this->postJson('/api/v1/journaux-scans', [])
+            ->assertStatus(405);
 
         Sanctum::actingAs($organizer);
+
         $this->getJson('/api/v1/journaux-scans')
             ->assertOk()
             ->assertJsonCount(2, 'data');
@@ -189,10 +329,12 @@ class AgentServicesApiTest extends TestCase
     private function userWithRole(string $code): User
     {
         $user = User::factory()->create();
+
         $role = Role::query()->firstOrCreate(
             ['code' => $code],
             ['nom' => $code],
         );
+
         $user->roles()->attach($role);
 
         return $user;
@@ -319,12 +461,20 @@ class AgentServicesApiTest extends TestCase
 
         Schema::create('affectations_agents', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('agent_id');
+            $table->foreignId('agent_id')->nullable();
+            $table->foreignId('utilisateur_id')->nullable();
+            $table->foreignId('demandeur_id')->nullable();
+            $table->foreignId('validateur_id')->nullable();
             $table->foreignId('evenement_id');
             $table->dateTime('date_affectation');
             $table->dateTime('date_fin')->nullable();
+            $table->dateTime('date_decision')->nullable();
+            $table->text('motif_refus')->nullable();
+            $table->dateTime('date_revocation')->nullable();
             $table->string('statut')->default('EN_ATTENTE');
             $table->timestamps();
+
+            // Index historique conservé pour les affectations legacy.
             $table->unique(['agent_id', 'evenement_id']);
         });
 
@@ -373,6 +523,7 @@ class AgentServicesApiTest extends TestCase
             $table->id();
             $table->foreignId('billet_id')->nullable();
             $table->foreignId('agent_id')->nullable();
+            $table->foreignId('utilisateur_id')->nullable();
             $table->foreignId('evenement_id');
             $table->string('resultat');
             $table->string('appareil')->nullable();

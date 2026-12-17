@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Modules\AgentServices\Policies;
-
+                                                                                                                                                                                                                        
 use App\Models\User;
 use App\Modules\AgentServices\Models\JournalScan;
 use App\Modules\EventManagement\Services\EventAccessService;

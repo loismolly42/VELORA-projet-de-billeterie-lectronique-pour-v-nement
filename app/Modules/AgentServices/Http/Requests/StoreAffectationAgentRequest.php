@@ -10,7 +10,13 @@ class StoreAffectationAgentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() instanceof User && $this->user()->hasRole('ADMIN');
+        $user = $this->user();
+
+        return $user instanceof User
+            && (
+                $user->hasRole('ADMIN')
+                || $user->hasRole('ORGANISATEUR')
+            );
     }
 
     /**
@@ -19,17 +25,17 @@ class StoreAffectationAgentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'agent_id' => [
+            'utilisateur_id' => [
                 'required',
                 'integer',
-                Rule::exists('agents', 'id')->where('statut', 'ACTIF'),
-                Rule::unique('affectations_agents', 'agent_id')
-                    ->where('evenement_id', $this->input('evenement_id')),
+                Rule::exists('users', 'id')->where('statut', 'ACTIF'),
             ],
-            'evenement_id' => ['required', 'integer', Rule::exists('evenements', 'id')],
-            'date_affectation' => ['sometimes', 'date'],
-            'date_fin' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_affectation'],
-            'statut' => ['sometimes', 'string', 'max:255'],
+
+            'evenement_id' => [
+                'required',
+                'integer',
+                Rule::exists('evenements', 'id'),
+            ],
         ];
     }
 }
