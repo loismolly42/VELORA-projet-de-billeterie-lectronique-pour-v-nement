@@ -1,1 +1,2 @@
-﻿// Configuration générale de VELORA
+// Configuration générale de VELORA
+export * from "./site";
