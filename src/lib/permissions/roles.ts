@@ -1,3 +1,5 @@
+import { stripLocale, withLocale, type Locale } from "@/i18n/config";
+
 // Rôles VELORA (codes définis par le backend, table `roles`) et espace d'accueil de chacun.
 
 export const ROLES = {
@@ -37,20 +39,22 @@ function isSafeInternalPath(path: string): boolean {
     );
 }
 
-// Destination après connexion : la page demandée au départ si elle appartient
-// à un espace autorisé pour cet utilisateur, sinon son espace d'accueil.
+// Destination après connexion : la page demandée au départ (ex. /fr/espace/dashboard)
+// si elle appartient à un espace autorisé pour cet utilisateur, sinon son espace
+// d'accueil. Le résultat est toujours préfixé par la langue courante.
 export function resolvePostLoginPath(
     roleCodes: string[],
-    requestedPath?: string | null,
+    requestedPath: string | null | undefined,
+    lang: Locale,
 ): string {
-    const home = getHomePath(roleCodes) ?? "/";
+    const home = withLocale(lang, getHomePath(roleCodes) ?? "/");
 
     if (requestedPath && isSafeInternalPath(requestedPath)) {
+        const { path } = stripLocale(requestedPath);
         const space = SPACE_ROLES.find(
-            ({ prefix }) =>
-                requestedPath === prefix || requestedPath.startsWith(`${prefix}/`),
+            ({ prefix }) => path === prefix || path.startsWith(`${prefix}/`),
         );
-        if (space && roleCodes.includes(space.role)) return requestedPath;
+        if (space && roleCodes.includes(space.role)) return withLocale(lang, path);
     }
 
     return home;

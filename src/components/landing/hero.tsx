@@ -2,15 +2,17 @@ import { ScanQrCode, Sparkles } from "lucide-react";
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button-link";
 import { routes } from "@/config";
+import { withLocale, type Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
 
-function QrCodeArt() {
+function QrCodeArt({ label }: { label: string }) {
   return (
     <svg
       className="h-16 w-16 shrink-0 text-very-dark-purple"
       viewBox="0 0 64 64"
       fill="currentColor"
       role="img"
-      aria-label="QR Code d'accès unique"
+      aria-label={label}
     >
       <rect x="4" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="4" />
       <rect x="9" y="9" width="8" height="8" />
@@ -35,7 +37,7 @@ function QrCodeArt() {
   );
 }
 
-export function Hero() {
+export function Hero({ t, lang }: { t: Dictionary["landing"]["hero"]; lang: Locale }) {
   return (
     <section
       id="accueil"
@@ -44,19 +46,18 @@ export function Hero() {
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-gutter-2xl px-page-margin lg:grid-cols-12">
         <div className="flex flex-col gap-gutter-lg lg:col-span-6">
           <h1 className="font-display text-display-xl-mobile text-balance text-pure-white lg:text-display-xl">
-            Vos événements méritent une invitation exceptionnelle.
+            {t.title}
           </h1>
           <p className="max-w-prose font-body text-body-lg text-pretty text-lavender">
-            Créez, personnalisez et partagez vos invitations numériques. Gérez
-            vos invités et sécurisez chaque accès avec VELORA.
+            {t.text}
           </p>
           <div className="flex flex-col items-stretch gap-gutter-md pt-gutter-xs sm:flex-row sm:items-center">
-            <ButtonLink href={routes.register} variant="primary" className="shadow-lg">
+            <ButtonLink href={withLocale(lang, routes.accessRequest)} variant="primary" className="shadow-lg">
               <Sparkles size={18} aria-hidden="true" />
-              Créer mon événement
+              {t.primary}
             </ButtonLink>
-            <ButtonLink href="/#fonctionnalites" variant="secondary">
-              Découvrir la plateforme
+            <ButtonLink href={withLocale(lang, "/#fonctionnalites")} variant="secondary">
+              {t.secondary}
             </ButtonLink>
           </div>
         </div>
@@ -66,7 +67,7 @@ export function Hero() {
             <div className="z-10 mb-4 hidden items-center gap-gutter-sm self-start rounded-md border border-outline-dark bg-surface-card-dark px-4 py-2.5 shadow-xl sm:flex">
               <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
               <span className="font-label text-label-sm text-pure-white">
-                Accès vérifié en temps réel • 142 / 150 invités
+                {t.topBadge}
               </span>
             </div>
 
@@ -75,7 +76,7 @@ export function Hero() {
                 <div className="relative h-44 w-full">
                   <Image
                     src="/images/landing/mariage.jpg"
-                    alt="Réception de mariage élégante en soirée"
+                    alt={t.imageAlt}
                     fill
                     priority
                     sizes="(min-width: 640px) 384px, 320px"
@@ -84,10 +85,10 @@ export function Hero() {
                   <div className="absolute inset-0 bg-linear-to-t from-deep-aubergine via-deep-aubergine/40 to-transparent" />
                   <div className="absolute right-4 bottom-3 left-4 flex items-center justify-between">
                     <span className="rounded-full bg-primary-purple px-3 py-1 font-label text-label-sm text-pure-white">
-                      Mariage
+                      {t.tag}
                     </span>
                     <span className="font-mono text-mono-sm text-lavender">
-                      14.06.2025
+                      {t.date}
                     </span>
                   </div>
                 </div>
@@ -95,38 +96,38 @@ export function Hero() {
                 <div className="flex flex-col items-center gap-gutter-md p-gutter-lg text-center">
                   <div className="flex flex-col gap-gutter-xs">
                     <h2 className="font-display text-headline-md text-pure-white">
-                      Camille &amp; Thomas
+                      {t.names}
                     </h2>
                     <p className="font-body text-body-sm text-lavender">
-                      Domaine de Chantilly • 18h30
+                      {t.venue}
                     </p>
                   </div>
 
                   <div className="flex w-full items-center justify-between rounded-base border border-outline-dark bg-surface-card-dark p-3">
                     <div className="text-left">
-                      <p className="font-label text-label-sm text-lavender">Invitée</p>
+                      <p className="font-label text-label-sm text-lavender">{t.guestLabel}</p>
                       <p className="font-title text-title-md text-pure-white">
-                        Claire Moreau
+                        {t.guestName}
                       </p>
                     </div>
                     <span className="rounded-full bg-surface-lavender px-2.5 py-1 font-label text-label-sm text-on-surface-lavender">
-                      Confirmé
+                      {t.status}
                     </span>
                   </div>
 
                   <div className="flex w-full items-center justify-between gap-gutter-md rounded-md bg-pure-white p-4 text-on-surface-light">
                     <div className="flex flex-col gap-gutter-xs text-left">
                       <span className="font-label text-label-sm text-muted-light">
-                        Billet personnel
+                        {t.ticketLabel}
                       </span>
                       <span className="font-mono text-mono-sm text-very-dark-purple">
-                        #VL-8492-VIP
+                        {t.ticketId}
                       </span>
                       <span className="font-body text-body-sm text-primary-purple">
-                        Valide pour 2 personnes
+                        {t.ticketValid}
                       </span>
                     </div>
-                    <QrCodeArt />
+                    <QrCodeArt label={t.qrAlt} />
                   </div>
                 </div>
               </div>
@@ -135,7 +136,7 @@ export function Hero() {
             <div className="mt-4 hidden items-center gap-gutter-sm self-end rounded-md bg-linear-to-r from-primary-purple to-vibrant-purple px-4 py-2.5 text-pure-white shadow-xl sm:flex">
               <ScanQrCode size={18} aria-hidden="true" />
               <span className="font-label text-label-sm">
-                Contrôle anti-duplication actif
+                {t.bottomBadge}
               </span>
             </div>
           </div>

@@ -1,11 +1,23 @@
 import { ArrowLeft, QrCode } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { Logo } from "@/components/layout/logo";
 import { routes } from "@/config";
+import { withLocale, type Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
 
 // Panneau d'identité de la page de connexion (colonne de gauche).
-export function LoginAside() {
+export function LoginAside({
+  lang,
+  t,
+  language,
+}: {
+  lang: Locale;
+  t: Dictionary["login"];
+  language: Dictionary["language"];
+}) {
+  const a = t.aside;
   return (
     <aside className="relative flex flex-col justify-between gap-gutter-lg overflow-hidden border-b border-outline-dark bg-linear-to-br from-very-dark-purple via-deep-aubergine to-very-dark-purple px-page-margin py-gutter-lg text-pure-white lg:col-span-6 lg:border-r lg:border-b-0 lg:p-gutter-2xl">
       <div
@@ -19,24 +31,24 @@ export function LoginAside() {
 
       <div className="relative z-10 flex flex-col gap-gutter-sm lg:gap-gutter-lg">
         <div className="flex items-center justify-between gap-gutter-sm">
-          <Logo size="large" />
-          <Link
-            href={routes.home}
-            className="inline-flex items-center gap-1.5 rounded-full border border-outline-dark bg-surface-card-dark px-3 py-1.5 font-label text-label-sm text-lavender transition-colors hover:text-pure-white lg:hidden"
-          >
-            <ArrowLeft size={13} aria-hidden="true" />
-            <span>Accueil</span>
-          </Link>
+          <Logo lang={lang} size="large" />
+          <div className="flex items-center gap-gutter-sm">
+            <LanguageSwitcher lang={lang} t={language} />
+            <Link
+              href={withLocale(lang, routes.home)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-outline-dark bg-surface-card-dark px-3 py-1.5 font-label text-label-sm text-lavender transition-colors hover:text-pure-white lg:hidden"
+            >
+              <ArrowLeft size={13} aria-hidden="true" />
+              <span>{t.homeShort}</span>
+            </Link>
+          </div>
         </div>
 
         <div className="flex max-w-lg flex-col gap-gutter-xs lg:gap-gutter-md">
           <h1 className="font-display text-headline-lg text-balance text-pure-white lg:text-display-xl">
-            Heureux de vous retrouver.
+            {a.title}
           </h1>
-          <p className="font-body text-body-sm text-pretty text-lavender lg:text-body-lg">
-            Retrouvez votre espace et poursuivez l&apos;organisation de vos
-            événements en toute simplicité.
-          </p>
+          <p className="font-body text-body-sm text-pretty text-lavender lg:text-body-lg">{a.text}</p>
         </div>
       </div>
 
@@ -46,7 +58,7 @@ export function LoginAside() {
             <div className="relative h-72 w-full">
               <Image
                 src="/images/auth/connexion-visuel.jpg"
-                alt="Composition visuelle VELORA illustrant les invitations numériques élégantes et les billets QR pour événements privés"
+                alt={a.imageAlt}
                 fill
                 sizes="(min-width: 1024px) 560px, 100vw"
                 className="object-cover"
@@ -60,16 +72,12 @@ export function LoginAside() {
                   <QrCode size={20} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-label text-label-sm text-lavender">
-                    Invitation numérique &amp; Accès QR
-                  </p>
-                  <p className="truncate font-title text-title-md text-pure-white">
-                    Soirée Privée • Billet vérifié
-                  </p>
+                  <p className="truncate font-label text-label-sm text-lavender">{a.cardLabel}</p>
+                  <p className="truncate font-title text-title-md text-pure-white">{a.cardTitle}</p>
                 </div>
               </div>
               <span className="shrink-0 rounded-full border border-bright-violet/50 bg-vibrant-purple/30 px-3 py-1 font-mono text-label-sm text-pure-white">
-                VLR-VIP
+                {a.cardBadge}
               </span>
             </div>
           </div>
@@ -77,12 +85,8 @@ export function LoginAside() {
       </div>
 
       <div className="relative z-10 hidden items-center justify-between gap-gutter-md border-t border-outline-dark/80 pt-gutter-md lg:flex">
-        <span className="font-label text-label-sm text-lavender">
-          Plateforme privée d&apos;invitations &amp; contrôle d&apos;accès
-        </span>
-        <span className="font-label text-label-sm text-lavender/80">
-          Connexion sécurisée
-        </span>
+        <span className="font-label text-label-sm text-lavender">{a.footerLeft}</span>
+        <span className="font-label text-label-sm text-lavender/80">{a.footerRight}</span>
       </div>
     </aside>
   );

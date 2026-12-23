@@ -4,38 +4,42 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, CircleAlert, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { routes } from "@/config";
+import { withLocale, type Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
 import { parseApiError, type ApiErrorInfo } from "@/lib/api/errors";
 import { resolvePostLoginPath } from "@/lib/permissions";
 import { login } from "../api";
-import { loginSchema, type LoginValues } from "../schemas";
+import { createLoginSchema, type LoginValues } from "../schemas";
 
 const inputBase =
   "w-full rounded-base border py-3.5 font-body text-body-md text-on-surface-light outline-hidden transition-colors duration-150 placeholder:text-muted-light/70 focus:border-vibrant-purple focus:ring-2 focus:ring-vibrant-purple/25";
 
-function loginErrorMessage({ status }: ApiErrorInfo): string {
-  if (status === 422) {
-    return "Adresse e-mail ou mot de passe incorrect. Veuillez réessayer.";
-  }
-  if (status === 429) {
-    return "Trop de tentatives de connexion. Veuillez patienter une minute avant de réessayer.";
-  }
-  return "Une erreur est survenue. Veuillez réessayer dans un instant.";
+function loginErrorMessage(
+  { status }: ApiErrorInfo,
+  errors: Dictionary["login"]["errors"],
+): string {
+  if (status === 422) return errors.invalidCredentials;
+  if (status === 429) return errors.tooManyAttempts;
+  return errors.generic;
 }
 
-export function LoginForm() {
+export function LoginForm({ lang, t }: { lang: Locale; t: Dictionary["login"] }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  const schema = useMemo(() => createLoginSchema(t.errors), [t.errors]);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(schema),
     defaultValues: { email: "", password: "" },
   });
 
@@ -54,11 +58,12 @@ export function LoginForm() {
         resolvePostLoginPath(
           user.roles.map((role) => role.code),
           requested,
+          lang,
         ),
       );
       // Le bouton reste en chargement jusqu'au changement de page.
     } catch (error) {
-      setServerError(loginErrorMessage(parseApiError(error)));
+      setServerError(loginErrorMessage(parseApiError(error), t.errors));
       setPending(false);
     }
   }
@@ -82,7 +87,7 @@ export function LoginForm() {
       >
         <div className="flex flex-col gap-1.5">
           <label htmlFor="login-email" className="font-label text-label-md text-on-surface-light">
-            Adresse e-mail
+            {t.emailLabel}
           </label>
           <div className="relative">
             <Mail
@@ -94,7 +99,7 @@ export function LoginForm() {
               id="login-email"
               type="email"
               autoComplete="email"
-              placeholder="vous@exemple.com"
+              placeholder={t.emailPlaceholder}
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? "email-error" : undefined}
               className={`${inputBase} pr-4 pl-11 ${
@@ -113,13 +118,13 @@ export function LoginForm() {
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-gutter-sm">
             <label htmlFor="login-password" className="font-label text-label-md text-on-surface-light">
-              Mot de passe
+              {t.passwordLabel}
             </label>
             <Link
-              href="/mot-de-passe-oublie"
+              href={withLocale(lang, routes.forgotPassword)}
               className="font-label text-label-sm text-vibrant-purple transition-colors hover:text-primary-purple hover:underline"
             >
-              Mot de passe oublié ?
+              {t.forgotPassword}
             </Link>
           </div>
           <div className="relative">
@@ -132,7 +137,7 @@ export function LoginForm() {
               id="login-password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder={t.passwordPlaceholder}
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? "password-error" : undefined}
               className={`${inputBase} pr-12 pl-11 ${
@@ -142,7 +147,7 @@ export function LoginForm() {
             />
             <button
               type="button"
-              aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-label={showPassword ? t.hidePassword : t.showPassword}
               aria-pressed={showPassword}
               onClick={() => setShowPassword((value) => !value)}
               className="absolute top-1/2 right-2.5 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-light transition-colors hover:bg-surface-lavender hover:text-primary-purple"
@@ -168,7 +173,7 @@ export function LoginForm() {
               aria-hidden="true"
             />
           )}
-          <span>{pending ? "Connexion en cours..." : "Se connecter"}</span>
+          <span>{pending ? t.submitting : t.submit}</span>
           {!pending && <ArrowRight size={18} aria-hidden="true" />}
         </button>
       </form>

@@ -1,19 +1,21 @@
 import { Gem } from "lucide-react";
 import Link from "next/link";
-import { routes } from "@/config";
+import { withLocale, type Locale } from "@/i18n/config";
 
 // Logo provisoire (pictogramme + mot-symbole), conforme à la maquette Stitch.
 // À remplacer ici uniquement quand le logo définitif sera disponible.
 export function Logo({
+  lang,
   className = "",
   size = "default",
 }: {
+  lang: Locale;
   className?: string;
   size?: "default" | "large";
 }) {
   return (
     <Link
-      href={`${routes.home}#accueil`}
+      href={withLocale(lang, "/#accueil")}
       className={`inline-flex items-center gap-gutter-sm rounded-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${className}`}
     >
       <span

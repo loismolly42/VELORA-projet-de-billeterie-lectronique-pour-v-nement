@@ -1,36 +1,38 @@
-// Configuration du site public VELORA : navigation, liens et coordonnées.
+// Configuration du site public VELORA : routes, ancres de navigation et coordonnées.
+// Les textes affichés sont dans src/i18n/dictionaries.
 
+// Chemins sans préfixe de langue : utiliser withLocale(lang, chemin) pour construire un lien.
 export const routes = {
-  home: "/",
-  login: "/connexion",
-  register: "/inscription",
+    home: "/",
+    login: "/connexion",
+    forgotPassword: "/mot-de-passe-oublie",
+    accessRequest: "/demande-acces",
+    accessRequestConfirmation: "/demande-acces/confirmation",
 } as const;
 
-export type NavLink = { label: string; href: string };
+// Ancres de la landing page (identifiants d'éléments HTML, indépendants de la langue).
+export const mainNavItems = [
+    { id: "home", href: "/#accueil" },
+    { id: "features", href: "/#fonctionnalites" },
+    { id: "howItWorks", href: "/#comment-ca-marche" },
+    { id: "packs", href: "/#packs" },
+    { id: "faq", href: "/#faq" },
+    { id: "contact", href: "/#contact" },
+] as const;
 
-// Liens d'ancre vers la landing page (préfixés par "/" pour fonctionner
-// aussi depuis les autres pages publiques).
-export const mainNav: NavLink[] = [
-  { label: "Accueil", href: "/#accueil" },
-  { label: "Fonctionnalités", href: "/#fonctionnalites" },
-  { label: "Comment ça marche", href: "/#comment-ca-marche" },
-  { label: "Nos packs", href: "/#packs" },
-  { label: "FAQ", href: "/#faq" },
-  { label: "Contact", href: "/#contact" },
-];
+export type MainNavId = (typeof mainNavItems)[number]["id"];
 
-export const footerNav: NavLink[] = mainNav.slice(0, 5);
+export const footerNavIds: MainNavId[] = ["home", "features", "howItWorks", "packs", "faq"];
 
 // TODO : remplacer par les pages légales dès qu'elles existent.
-export const usefulLinks: NavLink[] = [
-  { label: "Exemples d'invitations", href: "/#vitrine" },
-  { label: "Mentions légales", href: "/#contact" },
-  { label: "Politique de confidentialité", href: "/#contact" },
-  { label: "Conditions d'utilisation", href: "/#contact" },
-];
+export const usefulLinkItems = [
+    { id: "examples", href: "/#vitrine" },
+    { id: "legal", href: "/#contact" },
+    { id: "privacy", href: "/#contact" },
+    { id: "terms", href: "/#contact" },
+] as const;
 
 export const contactInfo = {
-  email: "bonjour@velora-events.fr",
-  phone: "+33 1 86 95 00 00",
-  address: "Paris, France",
+    email: "bonjour@velora-events.fr",
+    phone: "+33 1 86 95 00 00",
 } as const;

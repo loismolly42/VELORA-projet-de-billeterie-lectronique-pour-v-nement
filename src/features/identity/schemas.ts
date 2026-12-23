@@ -1,8 +1,19 @@
 import { z } from "zod";
 
-export const loginSchema = z.object({
-    email: z.email({ error: "Veuillez saisir une adresse e-mail valide." }),
-    password: z.string().min(1, { error: "Veuillez saisir votre mot de passe." }),
-});
+// Les messages d'erreur viennent du dictionnaire de la langue courante.
+export function createLoginSchema(messages: { emailInvalid: string; passwordRequired: string }) {
+    return z.object({
+        email: z.email({ error: messages.emailInvalid }),
+        password: z.string().min(1, { error: messages.passwordRequired }),
+    });
+}
 
-export type LoginValues = z.infer<typeof loginSchema>;
+export type LoginValues = z.infer<ReturnType<typeof createLoginSchema>>;
+
+export function createForgotPasswordSchema(messages: { emailInvalid: string }) {
+    return z.object({
+        email: z.email({ error: messages.emailInvalid }),
+    });
+}
+
+export type ForgotPasswordValues = z.infer<ReturnType<typeof createForgotPasswordSchema>>;

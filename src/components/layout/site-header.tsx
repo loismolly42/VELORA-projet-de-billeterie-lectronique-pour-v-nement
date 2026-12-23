@@ -1,54 +1,63 @@
 "use client";
 
 import { Menu } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ButtonLink } from "@/components/ui/button-link";
-import { mainNav, routes } from "@/config";
+import { mainNavItems, routes } from "@/config";
+import { withLocale, type Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
+import { LanguageSwitcher } from "./language-switcher";
 import { Logo } from "./logo";
-import Link from "next/link";
 
-export function SiteHeader() {
+type SiteHeaderProps = {
+  lang: Locale;
+  nav: Dictionary["nav"];
+  language: Dictionary["language"];
+};
+
+export function SiteHeader({ lang, nav, language }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   return (
     <header className="sticky top-0 z-50 border-b border-outline-dark bg-very-dark-purple/95">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-gutter-md px-page-margin">
-        <Logo className="shrink-0" />
+        <Logo lang={lang} className="shrink-0" />
 
         <nav
-          aria-label="Navigation principale"
+          aria-label={nav.main}
           className="hidden items-center gap-gutter-lg lg:flex"
         >
-          {mainNav.map((link) => (
+          {mainNavItems.map((item) => (
             <Link
-              key={link.label}
-              href={link.href}
+              key={item.id}
+              href={withLocale(lang, item.href)}
               className="font-body text-body-sm text-lavender transition-colors duration-150 hover:text-pure-white"
             >
-              {link.label}
+              {nav.items[item.id]}
             </Link>
           ))}
         </nav>
 
         <div className="hidden shrink-0 items-center gap-gutter-sm lg:flex">
-          <ButtonLink href={routes.login} variant="secondary" size="sm">
-            Connexion
+          <LanguageSwitcher lang={lang} t={language} />
+          <ButtonLink href={withLocale(lang, routes.login)} variant="secondary" size="sm">
+            {nav.login}
           </ButtonLink>
           <ButtonLink
-            href={routes.register}
+            href={withLocale(lang, routes.accessRequest)}
             variant="primary"
             size="sm"
             className="shadow-md"
           >
-            S&apos;inscrire
+            {nav.accessRequest}
           </ButtonLink>
         </div>
 
         <button
           type="button"
-          aria-label={
-            open ? "Fermer le menu de navigation" : "Ouvrir le menu de navigation"
-          }
+          aria-label={open ? nav.closeMenu : nav.openMenu}
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpen((value) => !value)}
@@ -63,34 +72,37 @@ export function SiteHeader() {
         hidden={!open}
         className="border-t border-outline-dark bg-very-dark-purple px-page-margin py-gutter-lg lg:hidden"
       >
-        <nav aria-label="Navigation mobile" className="flex flex-col gap-gutter-md">
-          {mainNav.map((link) => (
+        <nav aria-label={nav.mobile} className="flex flex-col gap-gutter-md">
+          {mainNavItems.map((item) => (
             <Link
-              key={link.label}
-              href={link.href}
-              onClick={() => setOpen(false)}
+              key={item.id}
+              href={withLocale(lang, item.href)}
+              onClick={close}
               className="py-1 font-body text-body-md text-lavender hover:text-pure-white"
             >
-              {link.label}
+              {nav.items[item.id]}
             </Link>
           ))}
-          <div className="flex flex-col gap-gutter-sm border-t border-outline-dark pt-gutter-sm sm:flex-row">
-            <ButtonLink
-              href={routes.login}
-              variant="secondary"
-              size="drawer"
-              onClick={() => setOpen(false)}
-            >
-              Connexion
-            </ButtonLink>
-            <ButtonLink
-              href={routes.register}
-              variant="primary"
-              size="drawer"
-              onClick={() => setOpen(false)}
-            >
-              S&apos;inscrire
-            </ButtonLink>
+          <div className="flex flex-col gap-gutter-sm border-t border-outline-dark pt-gutter-sm">
+            <LanguageSwitcher lang={lang} t={language} className="self-start" />
+            <div className="flex flex-col gap-gutter-sm sm:flex-row">
+              <ButtonLink
+                href={withLocale(lang, routes.login)}
+                variant="secondary"
+                size="drawer"
+                onClick={close}
+              >
+                {nav.login}
+              </ButtonLink>
+              <ButtonLink
+                href={withLocale(lang, routes.accessRequest)}
+                variant="primary"
+                size="drawer"
+                onClick={close}
+              >
+                {nav.accessRequest}
+              </ButtonLink>
+            </div>
           </div>
         </nav>
       </div>
