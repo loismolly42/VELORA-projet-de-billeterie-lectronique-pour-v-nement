@@ -1,9 +1,11 @@
 "use client";
 
-import { CalendarDays, Plus, UserCheck, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Plus, UserCheck, Users } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { OrganizerShell } from "@/components/organizer/organizer-shell";
+import { gradientButton } from "@/components/organizer/shell-frame";
 import { routes } from "@/config";
 import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -56,7 +58,24 @@ export function OrganizerOverview({ lang, t, logout, userName }: Props) {
   const figure = "font-display text-display-lg-mobile tabular-nums lg:text-display-lg";
 
   return (
-    <OrganizerShell lang={lang} t={t} logout={logout} userName={userName} events={events} onCreate={() => data && setCreating(true)}>
+    <OrganizerShell lang={lang} t={t} logout={logout} userName={userName} events={events}
+      active="overview"
+      onCreate={() => data && setCreating(true)}
+      title={t.title}
+      subtitle={t.subtitle}
+      actions={
+        <>
+          {events[0] && (
+            <Link href={withLocale(lang, `/espace/evenements/${events[0].id}`)} className="inline-flex items-center gap-gutter-xs rounded-full border border-outline-light bg-surface-lavender/60 px-3.5 py-2 font-label text-label-md text-primary-purple hover:bg-surface-lavender">
+              <ArrowLeftRight size={18} aria-hidden="true" /> {t.singleEventMode}
+            </Link>
+          )}
+          <button type="button" onClick={() => data && setCreating(true)} className={gradientButton}>
+            <Plus size={18} aria-hidden="true" /> {t.newEvent}
+          </button>
+        </>
+      }
+    >
       {failed && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-gutter-md rounded-base border border-error/40 bg-error/10 p-gutter-md text-error">
           <span className="font-body text-body-sm">{t.loadError}</span>

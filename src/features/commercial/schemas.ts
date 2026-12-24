@@ -1,121 +1,109 @@
 import { z } from "zod";
+import type { Dictionary } from "@/i18n/dictionaries";
 import {
-    CLIENT_PROFILES,
+    BUDGET_CODES,
+    EVENT_DURATIONS,
     EVENT_TYPES,
-    INVITATION_TYPES,
+    REFERRAL_SOURCES,
     SERVICE_CODES,
 } from "./types";
 
-const required = z.string().trim().min(1);
-const positiveInt = z
-    .string()
-    .trim()
-    .regex(/^\d+$/)
-    .refine((value) => Number(value) >= 1);
+// Même format que la validation de l'API (StoreDemandeAccesRequest).
+const PHONE_PATTERN = /^[0-9+().\s-]{6,30}$/;
 
-// Entier facultatif : vide = accepté, sinon doit respecter le minimum.
-const optionalInt = (min: number) =>
-    z
-        .string()
-        .trim()
-        .refine((value) => value === "" || (/^\d+$/.test(value) && Number(value) >= min));
+function todayIso(): string {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
-export const accessRequestSchema = z
-    .object({
-        // 1. Client
-        clientName: required,
-        clientEmail: z.email(),
-        clientPhone: required,
-        clientWhatsapp: z.string(),
-        clientCountry: required,
-        clientCity: required,
-        clientProfile: z.enum(CLIENT_PROFILES),
-        // 2. Événement
-        eventName: required,
-        eventType: z.enum(EVENT_TYPES),
-        eventDate: required,
-        eventStart: required,
-        eventEnd: z.string(),
-        eventVenue: required,
-        eventCity: required,
-        eventAddress: required,
-        eventDescription: z.string(),
-        // 3. Invités
-        guestTotal: positiveInt,
-        invitationCount: positiveInt,
-        invitationType: z.enum(INVITATION_TYPES),
-        companionsAllowed: z.enum(["yes", "no"]),
-        companionsMax: z.string(),
-        addGuestsLater: z.boolean(),
-        // 4. Services
-        services: z.array(z.enum(SERVICE_CODES)),
-        agentsCount: optionalInt(1),
-        wristbandsQty: optionalInt(10),
-        printCopies: optionalInt(10),
-        // 5. Budget
-        budgetEstimate: z.string(),
-        specialNeeds: z.string(),
-        extraInstructions: z.string(),
-        // 6. Consentement
-        consent: z.boolean().refine((value) => value === true),
-    })
-    .superRefine((values, ctx) => {
-        if (values.companionsAllowed === "yes") {
-            const max = Number(values.companionsMax);
-            if (!/^\d+$/.test(values.companionsMax.trim()) || max < 1 || max > 10) {
-                ctx.addIssue({ code: "custom", path: ["companionsMax"], message: "invalid" });
+// Les messages d'erreur viennent du dictionnaire de la langue courante.
+export function createAccessRequestSchema(m: Dictionary["accessRequest"]["fieldErrors"]) {
+    return z
+        .object({
+            // 1. Informations personnelles
+            firstName: z.string().trim().min(1, m.firstName),
+            lastName: z.string().trim().min(1, m.lastName),
+            email: z.email({ error: m.email }),
+            whatsapp: z.string().trim().regex(PHONE_PATTERN, m.whatsapp),
+            personalLocation: z.string().trim().min(1, m.location),
+            referralSource: z.union([z.enum(REFERRAL_SOURCES), z.literal("")]),
+            referralOther: z.string(),
+            // 2. Événement
+            eventName: z.string().trim().min(1, m.eventName),
+            eventType: z.enum(EVENT_TYPES),
+            eventTypeOther: z.string(),
+            eventDuration: z.enum(EVENT_DURATIONS),
+            eventDate: z
+                .string()
+                .min(1, m.eventDate)
+                .refine((value) => value === "" || value >= todayIso(), m.eventDatePast),
+            eventEndDate: z.string(),
+            startTime: z.string(),
+            endTime: z.string(),
+            eventCountry: z.string().trim().min(1, m.country),
+            eventCity: z.string().trim().min(1, m.city),
+            venue: z.string().trim().min(1, m.venue),
+            guestCount: z
+                .string()
+                .trim()
+                .regex(/^\d+$/, m.guestCount)
+                .refine((value) => Number(value) >= 10, m.guestCount),
+            // 3. Services
+            services: z.array(z.enum(SERVICE_CODES)),
+            agentsCount: z
+                .string()
+                .trim()
+                .refine(
+                    (value) =>
+                        value === "" ||
+                        (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 50),
+                    m.agentsCount,
+                ),
+            requestAdvice: z.boolean(),
+            // 4. Informations complémentaires
+            budget: z.enum(BUDGET_CODES),
+            specialNeeds: z.string(),
+            comments: z.string(),
+        })
+        .superRefine((values, ctx) => {
+            if (
+                values.eventDuration === "PLUSIEURS_JOURS" &&
+                (values.eventEndDate === "" || values.eventEndDate < values.eventDate)
+            ) {
+                ctx.addIssue({ code: "custom", path: ["eventEndDate"], message: m.eventEndDate });
             }
-        }
-    });
+        });
+}
 
-export type AccessRequestValues = z.infer<typeof accessRequestSchema>;
+export type AccessRequestValues = z.infer<ReturnType<typeof createAccessRequestSchema>>;
 
-// Champs contrôlés à chaque étape (le consentement est contrôlé à l'étape 6).
-export const STEP_FIELDS: (keyof AccessRequestValues)[][] = [
-    ["clientName", "clientEmail", "clientPhone", "clientWhatsapp", "clientCountry", "clientCity", "clientProfile"],
-    ["eventName", "eventType", "eventDate", "eventStart", "eventEnd", "eventVenue", "eventCity", "eventAddress", "eventDescription"],
-    ["guestTotal", "invitationCount", "invitationType", "companionsAllowed", "companionsMax", "addGuestsLater"],
-    ["services", "agentsCount", "wristbandsQty", "printCopies"],
-    ["budgetEstimate", "specialNeeds", "extraInstructions"],
-    ["consent"],
-];
-
-export function getDefaultValues(defaultCountry: string): AccessRequestValues {
+export function getDefaultValues(): AccessRequestValues {
     return {
-        clientName: "",
-        clientEmail: "",
-        clientPhone: "",
-        clientWhatsapp: "",
-        clientCountry: defaultCountry,
-        clientCity: "",
-        clientProfile: "PARTICULIER",
+        firstName: "",
+        lastName: "",
+        email: "",
+        whatsapp: "",
+        personalLocation: "",
+        referralSource: "",
+        referralOther: "",
         eventName: "",
         eventType: "MARIAGE",
+        eventTypeOther: "",
+        eventDuration: "UNE_JOURNEE",
         eventDate: "",
-        eventStart: "18:00",
-        eventEnd: "",
-        eventVenue: "",
+        eventEndDate: "",
+        startTime: "18:00",
+        endTime: "02:00",
+        eventCountry: "",
         eventCity: "",
-        eventAddress: "",
-        eventDescription: "",
-        guestTotal: "",
-        invitationCount: "",
-        invitationType: "NOMINATIVES",
-        companionsAllowed: "yes",
-        companionsMax: "1",
-        addGuestsLater: true,
-        services: [
-            "INVITATIONS_NUMERIQUES",
-            "DISTRIBUTION_WHATSAPP",
-            "GESTION_RSVP",
-            "CONTROLE_ACCES_QR",
-        ],
+        venue: "",
+        guestCount: "",
+        services: ["INVITATIONS_NUMERIQUES", "BILLETS_QR", "CONTROLE_ACCES"],
         agentsCount: "",
-        wristbandsQty: "",
-        printCopies: "",
-        budgetEstimate: "",
+        requestAdvice: false,
+        budget: "NON_PRECISE",
         specialNeeds: "",
-        extraInstructions: "",
-        consent: false,
+        comments: "",
     };
 }

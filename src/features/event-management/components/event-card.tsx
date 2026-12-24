@@ -1,6 +1,7 @@
 import { ArrowRight, Calendar, MapPin } from "lucide-react";
 import Image from "next/image";
-import type { Locale } from "@/i18n/config";
+import Link from "next/link";
+import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { getPhase, parseEventDate } from "../dates";
 import type { EventPhase, EventWithGuests } from "../types";
@@ -12,6 +13,10 @@ const IMAGES: Record<string, string> = {
   ANNIVERSAIRE: "/images/landing/anniversaire.jpg",
 };
 const DEFAULT_IMAGE = "/images/landing/soiree-privee.jpg";
+
+export function eventImage(type: string): string {
+  return IMAGES[type] ?? DEFAULT_IMAGE;
+}
 
 const BADGES: Record<EventPhase, string> = {
   ongoing: "bg-primary-purple text-pure-white",
@@ -33,7 +38,7 @@ export function EventCard({ event, lang, t }: { event: EventWithGuests; lang: Lo
     <article id={`event-${event.id}`} className="flex flex-col justify-between overflow-hidden rounded-lg border border-outline-light bg-pure-white shadow-sm">
       <div>
         <div className="relative h-44">
-          <Image src={IMAGES[event.type_evenement] ?? DEFAULT_IMAGE} alt="" fill sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover" />
+          <Image src={eventImage(event.type_evenement)} alt="" fill sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover" />
           <span className={`absolute top-3 right-3 rounded-full px-3 py-1 font-label text-label-sm shadow-sm ${BADGES[phase]}`}>
             {t.phases[phase]}
           </span>
@@ -64,18 +69,15 @@ export function EventCard({ event, lang, t }: { event: EventWithGuests; lang: Lo
         </div>
       </div>
       <footer className="px-gutter-lg pb-gutter-lg">
-        {/* Le tableau de bord d'un événement est le prochain écran à construire. */}
-        <button
-          type="button"
-          disabled
-          title={t.soon}
-          className={`inline-flex w-full cursor-not-allowed items-center justify-center gap-gutter-xs rounded-full px-gutter-md py-3 font-label text-label-md opacity-60 ${
-            archived ? "border border-primary-purple text-primary-purple" : "bg-linear-to-r from-vibrant-purple to-primary-purple text-on-primary"
+        <Link
+          href={withLocale(lang, `/espace/evenements/${event.id}`)}
+          className={`inline-flex w-full items-center justify-center gap-gutter-xs rounded-full px-gutter-md py-3 font-label text-label-md ${
+            archived ? "border border-primary-purple text-primary-purple hover:bg-surface-lavender" : "bg-linear-to-r from-vibrant-purple to-primary-purple text-on-primary hover:opacity-95"
           }`}
         >
           {archived ? t.viewArchive : t.manage}
           <ArrowRight size={18} aria-hidden="true" />
-        </button>
+        </Link>
       </footer>
     </article>
   );

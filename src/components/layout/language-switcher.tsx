@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import { locales, persistLocale, switchLocalePath, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 
@@ -11,21 +13,22 @@ type LanguageSwitcherProps = {
   className?: string;
 };
 
-// Bascule FR / EN : même page dans l'autre langue (en conservant les paramètres
-// d'URL, par ex. ?redirect=) et mémorisation du choix dans un cookie.
+// Bascule FR / EN : même page dans l'autre langue. Ce sont de vrais liens (<a href>) :
+// ils fonctionnent même si le JavaScript n'est pas encore chargé. Avec JavaScript, le
+// clic conserve en plus les paramètres d'URL (ex. ?redirect=) et mémorise le choix.
 export function LanguageSwitcher({ lang, t, tone = "dark", className = "" }: LanguageSwitcherProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const dark = tone === "dark";
 
-  function change(target: Locale) {
+  function handleClick(event: MouseEvent<HTMLAnchorElement>, target: Locale) {
+    event.preventDefault();
     if (target === lang) return;
     persistLocale(target);
     router.replace(
       `${switchLocalePath(pathname, target)}${window.location.search}${window.location.hash}`,
     );
   }
-
-  const dark = tone === "dark";
 
   return (
     <div
@@ -38,13 +41,15 @@ export function LanguageSwitcher({ lang, t, tone = "dark", className = "" }: Lan
       {locales.map((code) => {
         const active = code === lang;
         return (
-          <button
+          <Link
             key={code}
-            type="button"
+            href={switchLocalePath(pathname, code)}
+            prefetch={false}
             lang={code}
-            aria-pressed={active}
+            hrefLang={code}
+            aria-current={active ? "true" : undefined}
             aria-label={code === "fr" ? t.frName : t.enName}
-            onClick={() => change(code)}
+            onClick={(event) => handleClick(event, code)}
             className={`cursor-pointer rounded-full px-2.5 py-1 font-label text-label-sm transition-colors duration-150 ${
               active
                 ? "bg-primary-purple text-pure-white"
@@ -54,7 +59,7 @@ export function LanguageSwitcher({ lang, t, tone = "dark", className = "" }: Lan
             }`}
           >
             {t[code]}
-          </button>
+          </Link>
         );
       })}
     </div>

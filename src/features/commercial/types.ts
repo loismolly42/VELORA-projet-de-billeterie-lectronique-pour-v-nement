@@ -1,7 +1,15 @@
-// Demande d'accès (parcours « Organisez votre événement avec VELORA »).
-// Les codes ci-dessous sont envoyés à l'API ; leurs libellés sont dans le dictionnaire.
+// Demande d'accès organisateur. Les codes ci-dessous sont envoyés à l'API
+// (module Commercial) ; leurs libellés se trouvent dans le dictionnaire.
 
-export const CLIENT_PROFILES = ["PARTICULIER", "ENTREPRISE", "AGENCE"] as const;
+export const REFERRAL_SOURCES = [
+    "INSTAGRAM",
+    "FACEBOOK",
+    "TIKTOK",
+    "RECOMMANDATION",
+    "GOOGLE",
+    "EVENEMENT_VELORA",
+    "AUTRE",
+] as const;
 
 export const EVENT_TYPES = [
     "MARIAGE",
@@ -9,34 +17,41 @@ export const EVENT_TYPES = [
     "SOIREE_PRIVEE",
     "FIANCAILLES",
     "EVENEMENT_FAMILIAL",
+    "GALA_RECEPTION",
     "AUTRE",
 ] as const;
 
-export const INVITATION_TYPES = ["NOMINATIVES", "NON_NOMINATIVES"] as const;
+export const EVENT_DURATIONS = ["UNE_JOURNEE", "PLUSIEURS_JOURS"] as const;
 
 export const SERVICE_CODES = [
     "INVITATIONS_NUMERIQUES",
-    "PERSONNALISATION_GRAPHIQUE",
+    "INVITATIONS_NOMINATIVES",
+    "BILLETS_QR",
     "DISTRIBUTION_WHATSAPP",
+    "DISTRIBUTION_SMS",
     "DISTRIBUTION_EMAIL",
     "GESTION_RSVP",
-    "CONTROLE_ACCES_QR",
+    "CONTROLE_ACCES",
     "AGENTS_CONTROLE",
+    "IMPRESSION_INVITATIONS",
     "BRACELETS",
-    "IMPRESSION_PHYSIQUE",
 ] as const;
 
-export type ClientProfile = (typeof CLIENT_PROFILES)[number];
+export const BUDGET_CODES = [
+    "NON_PRECISE",
+    "MOINS_250K",
+    "DE_250K_A_500K",
+    "DE_500K_A_1M",
+    "PLUS_1M",
+] as const;
+
 export type EventType = (typeof EVENT_TYPES)[number];
-export type InvitationType = (typeof INVITATION_TYPES)[number];
+export type EventDuration = (typeof EVENT_DURATIONS)[number];
 export type ServiceCode = (typeof SERVICE_CODES)[number];
 
-// Résultat conservé le temps d'afficher la page de confirmation.
+// Réponse conservée le temps d'afficher la page de confirmation.
 export type AccessRequestResult = {
     reference?: string;
     eventName?: string;
     clientName?: string;
 };
-
-export const ACCESS_REQUEST_FILE_MAX_BYTES = 10 * 1024 * 1024;
-export const ACCESS_REQUEST_FILE_TYPES = ["application/pdf", "image/png", "image/jpeg"];

@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { parseResult, readResultRaw } from "../draft";
+import { parseResult, readResultRaw } from "../result";
 import type { AccessRequestResult } from "../types";
 
 const subscribe = () => () => {};

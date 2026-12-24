@@ -8,14 +8,16 @@ import { z } from "zod";
 import { EVENT_TYPES } from "@/features/commercial/types";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { parseApiError } from "@/lib/api/errors";
-import { createEvent, createOrganisation } from "../api";
-import type { Organisation } from "../types";
+import { createEvent, createOrganisation, updateEvent } from "../api";
+import type { Evenement, Organisation } from "../types";
 
 type Props = {
   t: Dictionary["organizer"];
   organisations: Organisation[];
   onClose: () => void;
   onCreated: () => void;
+  /** Présent : le formulaire modifie cet événement au lieu d'en créer un. */
+  event?: Evenement;
 };
 
 const input =
@@ -23,8 +25,11 @@ const input =
 
 // Aucune maquette n'a été fournie pour ce formulaire : il reprend le style de la
 // fenêtre « Paramètres du compte » et sera ajusté dès que la maquette arrivera.
-export function CreateEventDialog({ t, organisations, onClose, onCreated }: Props) {
+export function CreateEventDialog({ t, organisations, onClose, onCreated, event }: Props) {
   const f = t.form;
+  const types: string[] = event && !(EVENT_TYPES as readonly string[]).includes(event.type_evenement)
+    ? [...EVENT_TYPES, event.type_evenement]
+    : [...EVENT_TYPES];
   const ref = useRef<HTMLDialogElement>(null);
   // Évite de recréer l'organisation si la création de l'événement échoue ensuite.
   const [created, setCreated] = useState<Organisation | null>(null);
@@ -59,9 +64,14 @@ export function CreateEventDialog({ t, organisations, onClose, onCreated }: Prop
   const { register, handleSubmit, setValue, setError, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organisation_id: organisations[0] ? String(organisations[0].id) : "",
-      organisation_nom: "", nom: "", type_evenement: "MARIAGE",
-      date_debut: "", date_fin: "", lieu: "", adresse: "",
+      organisation_id: String(event?.organisation_id ?? organisations[0]?.id ?? ""),
+      organisation_nom: "",
+      nom: event?.nom ?? "",
+      type_evenement: event?.type_evenement ?? "MARIAGE",
+      date_debut: event?.date_debut.slice(0, 16) ?? "",
+      date_fin: event?.date_fin?.slice(0, 16) ?? "",
+      lieu: event?.lieu ?? "",
+      adresse: event?.adresse ?? "",
     },
   });
 
@@ -73,6 +83,18 @@ export function CreateEventDialog({ t, organisations, onClose, onCreated }: Prop
   async function onSubmit(values: Values) {
     setServerError(null);
     try {
+      if (event) {
+        await updateEvent(event.id, {
+          nom: values.nom,
+          type_evenement: values.type_evenement,
+          date_debut: values.date_debut,
+          date_fin: values.date_fin || null,
+          lieu: values.lieu,
+          adresse: values.adresse || null,
+        });
+        onCreated();
+        return;
+      }
       let organisationId = Number(values.organisation_id);
       if (!organisationId) {
         const organisation = await createOrganisation(values.organisation_nom);
@@ -122,7 +144,7 @@ export function CreateEventDialog({ t, organisations, onClose, onCreated }: Prop
     >
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-gutter-lg">
         <header className="flex items-start justify-between gap-gutter-md border-b border-outline-light pb-gutter-md">
-          <h2 id="create-event-title" className="font-headline text-headline-md">{f.title}</h2>
+          <h2 id="create-event-title" className="font-headline text-headline-md">{event ? f.editTitle : f.title}</h2>
           <button type="button" onClick={onClose} aria-label={f.close} className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-outline-light text-muted-light hover:text-primary-purple">
             <X size={18} aria-hidden="true" />
           </button>
@@ -135,17 +157,17 @@ export function CreateEventDialog({ t, organisations, onClose, onCreated }: Prop
         )}
 
         <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-          {known.length === 0
+          {!event && (known.length === 0
             ? field("organisation_nom", f.organisationName, <input {...props("organisation_nom")} />, true)
             : field("organisation_id", f.organisation, (
                 <select {...props("organisation_id")}>
                   {known.map((o) => <option key={o.id} value={o.id}>{o.nom}</option>)}
                 </select>
-              ), true)}
+              ), true))}
           {field("nom", f.name, <input {...props("nom")} />, true)}
           {field("type_evenement", f.type, (
             <select {...props("type_evenement")}>
-              {EVENT_TYPES.map((code) => <option key={code} value={code}>{t.types[code]}</option>)}
+              {types.map((code) => <option key={code} value={code}>{t.types[code as keyof typeof t.types] ?? code}</option>)}
             </select>
           ), true)}
           {field("date_debut", f.start, <input type="datetime-local" {...props("date_debut")} />)}
@@ -159,7 +181,7 @@ export function CreateEventDialog({ t, organisations, onClose, onCreated }: Prop
             {f.cancel}
           </button>
           <button type="submit" disabled={isSubmitting} className="cursor-pointer rounded-full bg-linear-to-r from-vibrant-purple to-primary-purple px-gutter-lg py-2.5 font-label text-label-md text-on-primary disabled:cursor-not-allowed disabled:opacity-75">
-            {isSubmitting ? f.submitting : f.submit}
+            {isSubmitting ? (event ? f.saving : f.submitting) : event ? f.save : f.submit}
           </button>
         </footer>
       </form>

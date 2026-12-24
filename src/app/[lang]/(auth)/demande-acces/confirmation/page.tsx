@@ -1,4 +1,4 @@
-import { ArrowLeft, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,10 +38,9 @@ export default async function AccessRequestConfirmationPage({
             <LanguageSwitcher lang={lang} t={dict.language} />
             <Link
               href={withLocale(lang, routes.login)}
-              className="inline-flex items-center gap-gutter-xs rounded-full border border-outline-dark bg-surface-card-dark px-3 py-2 text-lavender transition-colors hover:text-pure-white"
+              className="inline-flex items-center gap-gutter-xs rounded-full border border-outline-dark bg-surface-card-dark px-4 py-2 font-label text-label-md text-lavender transition-colors hover:text-pure-white"
             >
-              <ArrowLeft size={18} aria-hidden="true" />
-              <span className="font-label text-label-md">{t.portal}</span>
+              {t.login}
             </Link>
           </div>
         </div>
@@ -83,15 +82,14 @@ export default async function AccessRequestConfirmationPage({
           </div>
 
           <footer className="flex flex-wrap items-center justify-center gap-gutter-md border-t border-outline-light pt-gutter-md">
-            {/* TODO : pointer vers le Studio VELORA quand son écran existera. */}
-            <ButtonLink href={withLocale(lang, "/#fonctionnalites")} variant="primary" size="lg" className="shadow-md">
-              {t.discoverStudio}
+            <ButtonLink href={withLocale(lang, routes.home)} variant="primary" size="lg" className="shadow-md">
+              {t.backHome}
             </ButtonLink>
             <Link
-              href={withLocale(lang, routes.home)}
+              href={withLocale(lang, routes.accessRequest)}
               className="inline-flex items-center justify-center gap-gutter-sm rounded-full border border-outline-light bg-pure-white px-gutter-xl py-3.5 font-label text-label-lg text-on-surface-light transition-colors hover:bg-surface-lavender"
             >
-              {t.backHome}
+              {t.newRequest}
             </Link>
           </footer>
         </section>
