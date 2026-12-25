@@ -5,9 +5,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { gradientButton, initialsOf, navActive, navDisabled, navIdle, ShellFrame } from "./shell-frame";
+import { gradientButton, initialsOf, navActive, navIdle, ShellFrame } from "./shell-frame";
 
-export type EventSection = "overview" | "invitations" | "tickets" | "agents" | "access";
+export type EventSection = "overview" | "invitations" | "tickets" | "agents" | "access" | "orders" | "settings";
 
 type Props = {
   lang: Locale;
@@ -23,7 +23,7 @@ type Props = {
 };
 
 export function eventPath(lang: Locale, eventId: string | number, section: EventSection = "overview"): string {
-  const suffix = { overview: "", invitations: "/invitations", tickets: "/billets", agents: "/agents", access: "/acces" }[section];
+  const suffix = { overview: "", invitations: "/invitations", tickets: "/billets", agents: "/agents", access: "/acces", orders: "/packs", settings: "/parametres" }[section];
   return withLocale(lang, `/espace/evenements/${eventId}${suffix}`);
 }
 
@@ -36,10 +36,8 @@ export function EventShell({ lang, t, userName, eventId, eventName, active, titl
     ["tickets", d.nav.tickets, QrCode],
     ["agents", d.nav.agents, IdCard],
     ["access", d.nav.access, ScanQrCode],
-  ] as const;
-  const later = [
-    [d.nav.orders, Package],
-    [d.nav.settings, Settings],
+    ["orders", d.nav.orders, Package],
+    ["settings", d.nav.settings, Settings],
   ] as const;
 
   const sidebar = (
@@ -53,11 +51,6 @@ export function EventShell({ lang, t, userName, eventId, eventName, active, titl
           <Link key={key} href={eventPath(lang, eventId, key)} aria-current={key === active ? "page" : undefined} className={key === active ? navActive : navIdle}>
             <Icon size={18} aria-hidden="true" /> {label}
           </Link>
-        ))}
-        {later.map(([label, Icon]) => (
-          <button key={label} type="button" disabled title={t.soon} className={navDisabled}>
-            <Icon size={18} aria-hidden="true" /> {label}
-          </button>
         ))}
       </nav>
       <Link href={withLocale(lang, "/espace/dashboard")} className={gradientButton}>

@@ -15,7 +15,7 @@ export function getPhase(event: Evenement, now = new Date()): EventPhase {
     ? parseEventDate(event.date_fin)
     : new Date(start.getFullYear(), start.getMonth(), start.getDate(), 23, 59, 59);
 
-  if (now > end) return "finished";
+  if (event.statut === "TERMINEE" || now > end) return "finished";
   if (event.statut === "BROUILLON") return "draft";
   return now < start ? "upcoming" : "ongoing";
 }

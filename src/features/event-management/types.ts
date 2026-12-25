@@ -87,6 +87,9 @@ export type AgentRequest = {
   date_fin: string;
   lieu_mission: string;
   statut: string;
+  montant?: string | null;
+  devise?: string | null;
+  created_at?: string;
 };
 
 export type Scan = {
@@ -100,6 +103,32 @@ export type Scan = {
   agent?: { utilisateur_id: number | null } | null;
 };
 
+export type Pack = {
+  id: number;
+  nom: string;
+  description: string | null;
+  quota_invitations: number;
+  nb_agents_autorises: number;
+  prix: string;
+  devise: string;
+  statut: string;
+};
+
+export type Order = {
+  id: number;
+  reference: string;
+  evenement_id: number;
+  pack_id: number | null;
+  type_commande: string;
+  quota_invitations: number;
+  nb_agents_autorises: number;
+  montant: string;
+  devise: string;
+  statut: string;
+  date_commande: string;
+  pack?: Pack | null;
+};
+
 export type EventDashboardData = {
   event: Evenement;
   events: Evenement[];
@@ -107,6 +136,7 @@ export type EventDashboardData = {
   guests: Guest[];
   invitations: Invitation[];
   tickets: Ticket[];
+  orders: Order[];
   orderedQuota: number;
   activeAgents: number;
   assignments: Assignment[];

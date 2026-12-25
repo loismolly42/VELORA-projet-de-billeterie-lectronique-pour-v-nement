@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/api/client";
 import type {
   AgentRequest, Assignment, EventDashboardData, Evenement, EventWithGuests, Guest, Invitation,
-  NewEvent, Organisation, Personalisation, Scan, Ticket,
+  NewEvent, Order, Organisation, Personalisation, Scan, Ticket,
 } from "./types";
 
 type Page<T> = { data: T[]; meta?: { last_page?: number } };
@@ -68,7 +68,7 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     fetchAll<Guest>("/invites"),
     fetchAll<Invitation>("/invitations"),
     getEntries(event.id),
-    fetchAll<{ evenement_id: number; statut: string; quota_invitations: number }>("/commandes"),
+    fetchAll<Order>("/commandes"),
     fetchAll<Assignment>("/affectations-agents"),
     fetchAll<AgentRequest>("/demandes-agents"),
   ]);
@@ -80,6 +80,7 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     guests: mine(guests),
     invitations: mine(invitations),
     ...live,
+    orders: mine(orders),
     orderedQuota: mine(orders)
       .filter((order) => !order.statut.startsWith("ANNUL"))
       .reduce((sum, order) => sum + order.quota_invitations, 0),
@@ -157,4 +158,9 @@ export async function createAgentRequest(payload: {
 
 export async function cancelAgentRequest(id: number): Promise<void> {
   await apiClient.delete(`/demandes-agents/${id}`);
+}
+
+// Le serveur fixe lui-même le prix et le quota à partir du pack choisi.
+export async function createOrder(eventId: number, packId: number): Promise<void> {
+  await apiClient.post("/commandes", { evenement_id: eventId, pack_id: packId });
 }
