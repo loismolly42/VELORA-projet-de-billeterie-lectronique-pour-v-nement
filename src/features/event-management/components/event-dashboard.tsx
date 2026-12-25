@@ -1,45 +1,23 @@
 "use client";
 
-import {
-  ArrowLeft, Calendar, IdCard, LayoutDashboard, Mail, MapPin, Package, Palette, Pencil, Plus,
-  QrCode, ScanQrCode, Send, Settings, UserCheck, UserPlus, Users,
-} from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Palette, Pencil, ScanQrCode, Send, UserCheck, UserPlus, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { gradientButton, initialsOf, navActive, navDisabled, ShellFrame } from "@/components/organizer/shell-frame";
-import { routes } from "@/config";
+import { useState, type ReactNode } from "react";
+import { eventPath, EventShell } from "@/components/organizer/event-shell";
+import { gradientButton } from "@/components/organizer/shell-frame";
 import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { parseApiError } from "@/lib/api/errors";
-import { getEventDashboard } from "../api";
 import { getPhase, parseEventDate } from "../dates";
 import type { EventDashboardData } from "../types";
+import { useEventData } from "../use-event-data";
 import { CreateEventDialog } from "./create-event-dialog";
 import { eventImage } from "./event-card";
+import { card, Kpi, LoadState, outlineButton } from "./ui";
 
 type Props = { id: string; lang: Locale; t: Dictionary["organizer"]; userName: string };
 
-const card = "rounded-lg border border-outline-light bg-pure-white p-gutter-lg shadow-sm flex flex-col gap-gutter-md";
-const figure = "font-display text-display-lg-mobile tabular-nums lg:text-display-lg";
 const percent = (part: number, total: number) => (total ? Math.min(100, Math.round((part / total) * 1000) / 10) : 0);
-
-function Kpi({ label, icon, value, aside, note, dark }: { label: string; icon: ReactNode; value: ReactNode; aside?: string; note: string; dark?: boolean }) {
-  return (
-    <article className={dark ? "flex flex-col gap-gutter-sm rounded-lg border border-outline-dark bg-linear-to-br from-very-dark-purple to-deep-aubergine p-gutter-lg text-pure-white shadow-sm" : `${card} gap-gutter-sm!`}>
-      <div className={`flex items-center justify-between gap-gutter-sm ${dark ? "text-lavender" : "text-muted-light"}`}>
-        <span className="font-label text-label-md">{label}</span>
-        <span className={dark ? "" : "text-primary-purple"}>{icon}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-gutter-sm">
-        <span className={figure}>{value}</span>
-        {aside && <span className={`font-label text-label-md tabular-nums ${dark ? "text-lavender" : "text-vibrant-purple"}`}>{aside}</span>}
-      </div>
-      <span className={`font-body text-body-sm ${dark ? "text-lavender" : "text-muted-light"}`}>{note}</span>
-    </article>
-  );
-}
 
 function Bar({ label, value }: { label: string; value: number }) {
   return (
@@ -70,86 +48,25 @@ function Panel({ title, hint, children }: { title: string; hint?: string; childr
 // Tableau de bord d'un événement (maquette « VeloraEventDashboard »).
 export function EventDashboard({ id, lang, t, userName }: Props) {
   const d = t.dashboard;
-  const router = useRouter();
-  const [data, setData] = useState<EventDashboardData | null>(null);
-  const [error, setError] = useState<"load" | "missing" | null>(null);
+  const state = useEventData(id, lang);
+  const data = state.data;
   const [editing, setEditing] = useState(false);
-
-  const load = useCallback(
-    () =>
-      getEventDashboard(id).then(
-        (result) => { setData(result); setError(null); },
-        (cause) => {
-          const { status } = parseApiError(cause);
-          if (status === 401) router.replace(withLocale(lang, routes.login));
-          else setError(status === 403 || status === 404 ? "missing" : "load");
-        },
-      ),
-    [id, lang, router],
-  );
-
-  useEffect(() => { void load(); }, [load]);
 
   const event = data?.event;
   const phase = event ? getPhase(event) : null;
   const locale = lang === "fr" ? "fr-FR" : "en-GB";
-
-  const sidebarItems = [
-    [d.nav.invitations, Mail],
-    [d.nav.tickets, QrCode],
-    [d.nav.agents, IdCard],
-    [d.nav.access, ScanQrCode],
-    [d.nav.orders, Package],
-    [d.nav.settings, Settings],
-  ] as const;
-
-  const sidebar = (
-    <>
-      <div className="flex flex-col gap-1 rounded-base border border-outline-dark bg-surface-card-dark p-3">
-        <span className="font-label text-label-sm text-lavender">{d.activeEvent}</span>
-        <span className="truncate font-title text-title-md">{event?.nom ?? "…"}</span>
-      </div>
-      <nav aria-label={d.nav.label} className="flex flex-col gap-gutter-xs">
-        <span aria-current="page" className={navActive}><LayoutDashboard size={18} aria-hidden="true" /> {t.overview}</span>
-        {sidebarItems.map(([label, Icon]) => (
-          <button key={label} type="button" disabled title={t.soon} className={navDisabled}>
-            <Icon size={18} aria-hidden="true" /> {label}
-          </button>
-        ))}
-      </nav>
-      <Link href={withLocale(lang, "/espace/dashboard")} className={gradientButton}>
-        <Plus size={18} aria-hidden="true" /> {d.createAnother}
-      </Link>
-    </>
-  );
-
-  const footer = (
-    <div className="flex items-center gap-gutter-sm">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-bright-violet to-primary-purple font-label text-label-md">{initialsOf(userName)}</span>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate font-label text-label-md">{userName}</span>
-        <span className="font-label text-label-sm text-lavender">{t.role}</span>
-      </span>
-    </div>
-  );
-
-  const badge = (
-    <Link href={withLocale(lang, "/espace/dashboard")} className="rounded-full border border-outline-dark bg-surface-card-dark px-2.5 py-1 font-label text-label-sm text-lavender hover:text-pure-white">
-      {d.globalView}
-    </Link>
-  );
 
   const actions = (
     <>
       <Link href={withLocale(lang, "/espace/dashboard")} className="inline-flex items-center gap-gutter-xs rounded-full px-2 py-2 font-label text-label-md text-primary-purple lg:hidden">
         <ArrowLeft size={18} aria-hidden="true" /> {d.globalView}
       </Link>
-      <button type="button" disabled title={t.soon} className="inline-flex cursor-not-allowed items-center gap-gutter-xs rounded-full border border-primary-purple px-gutter-md py-2.5 font-label text-label-md text-primary-purple opacity-60">
+      <Link href={eventPath(lang, id, "invitations")} className={outlineButton}>
         <UserPlus size={18} aria-hidden="true" /> {d.manageGuests}
-      </button>
-      <button type="button" disabled title={t.soon} className={gradientButton}>
+      </Link>
+      <Link href={eventPath(lang, id, "tickets")} className={gradientButton}>
         <Palette size={18} aria-hidden="true" /> {d.customiseTicket}
-      </button>
+      </Link>
     </>
   );
 
@@ -259,14 +176,8 @@ export function EventDashboard({ id, lang, t, userName }: Props) {
   }
 
   return (
-    <ShellFrame lang={lang} t={t} badge={badge} sidebar={sidebar} footer={footer} eyebrow={d.eyebrow} title={t.overview} actions={actions}>
-      {error && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-gutter-md rounded-base border border-error/40 bg-error/10 p-gutter-md text-error">
-          <span className="font-body text-body-sm">{error === "missing" ? d.missing : d.loadError}</span>
-          {error === "load" && <button type="button" onClick={() => void load()} className="cursor-pointer rounded-full border border-error/40 px-4 py-2 font-label text-label-md">{t.retry}</button>}
-        </div>
-      )}
-      {!data && !error && <p role="status" className="font-body text-body-md text-muted-light">{d.loading}</p>}
+    <EventShell lang={lang} t={t} userName={userName} eventId={id} eventName={event?.nom} active="overview" title={t.overview} actions={actions}>
+      <LoadState state={state} t={t} />
       {data && content(data)}
       {editing && data && (
         <CreateEventDialog
@@ -274,9 +185,9 @@ export function EventDashboard({ id, lang, t, userName }: Props) {
           organisations={data.organisations}
           event={data.event}
           onClose={() => setEditing(false)}
-          onCreated={() => { setEditing(false); void load(); }}
+          onCreated={() => { setEditing(false); void state.reload(); }}
         />
       )}
-    </ShellFrame>
+    </EventShell>
   );
 }

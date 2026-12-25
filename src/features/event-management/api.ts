@@ -1,5 +1,8 @@
 import { apiClient } from "@/lib/api/client";
-import type { EventDashboardData, Evenement, EventWithGuests, NewEvent, Organisation } from "./types";
+import type {
+  AgentRequest, Assignment, EventDashboardData, Evenement, EventWithGuests, Guest, Invitation,
+  NewEvent, Organisation, Personalisation, Scan, Ticket,
+} from "./types";
 
 type Page<T> = { data: T[]; meta?: { last_page?: number } };
 
@@ -59,15 +62,15 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
   const event = data.data;
   const mine = <T extends { evenement_id: number }>(items: T[]) => items.filter((i) => i.evenement_id === event.id);
 
-  const [events, organisations, guests, invitations, tickets, orders, assignments, scans] = await Promise.all([
+  const [events, organisations, guests, invitations, live, orders, assignments, agentRequests] = await Promise.all([
     fetchAll<Evenement>("/evenements"),
     fetchAll<Organisation>("/organisations"),
-    fetchAll<EventDashboardData["guests"][number] & { evenement_id: number }>("/invites"),
-    fetchAll<EventDashboardData["invitations"][number] & { evenement_id: number }>("/invitations"),
-    fetchAll<EventDashboardData["tickets"][number] & { invitation?: { evenement_id: number } }>("/billets"),
+    fetchAll<Guest>("/invites"),
+    fetchAll<Invitation>("/invitations"),
+    getEntries(event.id),
     fetchAll<{ evenement_id: number; statut: string; quota_invitations: number }>("/commandes"),
-    fetchAll<{ evenement_id: number; statut: string }>("/affectations-agents"),
-    fetchAll<EventDashboardData["scans"][number] & { evenement_id: number }>("/journaux-scans"),
+    fetchAll<Assignment>("/affectations-agents"),
+    fetchAll<AgentRequest>("/demandes-agents"),
   ]);
 
   return {
@@ -76,11 +79,82 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     organisations,
     guests: mine(guests),
     invitations: mine(invitations),
-    tickets: tickets.filter((ticket) => ticket.invitation?.evenement_id === event.id),
+    ...live,
     orderedQuota: mine(orders)
       .filter((order) => !order.statut.startsWith("ANNUL"))
       .reduce((sum, order) => sum + order.quota_invitations, 0),
+    assignments: mine(assignments),
     activeAgents: mine(assignments).filter((a) => a.statut === "ACTIF").length,
-    scans: mine(scans),
+    agentRequests: mine(agentRequests),
   };
+}
+
+// Données qui changent pendant l'événement : rechargées seules pour le suivi en direct.
+export async function getEntries(eventId: number): Promise<{ tickets: Ticket[]; scans: Scan[] }> {
+  const [tickets, scans] = await Promise.all([
+    fetchAll<Ticket>("/billets"),
+    fetchAll<Scan>("/journaux-scans"),
+  ]);
+  return {
+    tickets: tickets.filter((ticket) => ticket.invitation?.evenement_id === eventId),
+    scans: scans.filter((scan) => scan.evenement_id === eventId),
+  };
+}
+
+export type GuestInput = { nom: string; prenom?: string | null; telephone: string | null; email: string | null };
+
+export async function createGuest(eventId: number, guest: GuestInput): Promise<Guest> {
+  const { data } = await apiClient.post<{ data: Guest }>("/invites", { ...guest, evenement_id: eventId });
+  return data.data;
+}
+
+export async function updateGuest(id: number, guest: Partial<GuestInput>): Promise<void> {
+  await apiClient.put(`/invites/${id}`, guest);
+}
+
+export async function deleteGuest(id: number): Promise<void> {
+  await apiClient.delete(`/invites/${id}`);
+}
+
+// Une invitation par invité : c'est elle qui porte le type, le suivi d'envoi et le design.
+export async function issueTicket(
+  eventId: number,
+  guestId: number,
+  type: string,
+  personnalisation: Personalisation,
+): Promise<void> {
+  const { data } = await apiClient.post<{ data: { id: number } }>("/invitations", {
+    evenement_id: eventId,
+    type_invitation: type,
+    personnalisation,
+  });
+  try {
+    await apiClient.post("/billets", { invitation_id: data.data.id, invite_id: guestId, type_billet: type });
+  } catch (error) {
+    // Sans billet, l'invitation créée ne sert à rien.
+    await apiClient.delete(`/invitations/${data.data.id}`).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function updateInvitation(
+  id: number,
+  payload: { date_envoi?: string; canal_envoi?: string; personnalisation?: Personalisation },
+): Promise<void> {
+  await apiClient.put(`/invitations/${id}`, payload);
+}
+
+export async function createAgentRequest(payload: {
+  evenement_id: number;
+  nombre_agents: number;
+  date_debut: string;
+  date_fin: string;
+  lieu_mission: string;
+  description_besoin?: string;
+}): Promise<void> {
+  await apiClient.post("/demandes-agents", payload);
+}
+
+export async function cancelAgentRequest(id: number): Promise<void> {
+  await apiClient.delete(`/demandes-agents/${id}`);
 }
