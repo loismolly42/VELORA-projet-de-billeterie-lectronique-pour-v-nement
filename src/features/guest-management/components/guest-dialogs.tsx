@@ -16,7 +16,7 @@ type Common = { t: Dictionary["organizer"]; eventId: number; onClose: () => void
 const errorText = "rounded-base border border-error/40 bg-error/10 px-gutter-md py-2 font-body text-body-sm text-error";
 
 /** Ajout d'un invité, ou modification si `row` est fourni. */
-export function GuestForm({ t, eventId, onClose, onDone, row, design }: Common & { row?: GuestRow; design: TicketDesign }) {
+export function GuestForm({ t, eventId, onClose, onDone, row, design, modelId }: Common & { row?: GuestRow; design: TicketDesign; modelId?: number }) {
   const s = t.screens;
   const f = s.invitations.form;
   const initialName = row ? guestName(row.guest) : "";
@@ -48,7 +48,7 @@ export function GuestForm({ t, eventId, onClose, onDone, row, design }: Common &
       } else {
         const id = createdId ?? (await createGuest(eventId, { nom: name.trim(), ...contact })).id;
         setCreatedId(id);
-        if (type) await issueTicket(eventId, id, type, { ...design, places });
+        if (type) await issueTicket(eventId, id, type, { ...design, places }, modelId);
         onDone(s.invitations.added);
       }
     } catch (cause) {

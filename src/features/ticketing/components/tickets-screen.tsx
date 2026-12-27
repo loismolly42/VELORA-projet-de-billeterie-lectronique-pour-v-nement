@@ -1,41 +1,44 @@
 "use client";
 
 import { ArrowRight, Hourglass, Palette, QrCode, Save, Search, Sparkles, Ticket as TicketIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { eventPath, EventShell } from "@/components/organizer/event-shell";
 import { gradientButton } from "@/components/organizer/shell-frame";
 import { updateInvitation } from "@/features/event-management/api";
 import {
   Badge, card, fill, Field, input, Kpi, KpiRow, LoadState, Modal, Notice, outlineButton, panel, SectionTitle, smallButton,
 } from "@/features/event-management/components/ui";
-import { currentDesign, guestName, guestRows, shortCode, type GuestRow } from "@/features/event-management/tickets";
+import { currentDesign, currentModel, defaultDate, guestName, guestRows, shortCode, storedDesign, type GuestRow } from "@/features/event-management/tickets";
 import type { TicketDesign } from "@/features/event-management/types";
 import { useEventData } from "@/features/event-management/use-event-data";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { templateTexts } from "@/i18n/dictionaries/invitation-templates";
+import { buildData } from "@/features/invitation-templates/data";
+import { PreviewDialog } from "@/features/invitation-templates/experience";
+import { resolveConfig } from "@/features/invitation-templates/registry";
+import { CLASSIC_IMAGES, ClassicCard } from "@/features/invitation-templates/templates/classique/card";
+import { EnvelopeCard } from "@/features/invitation-templates/templates/enveloppe/card";
+import { Thumbnail } from "@/features/invitation-templates/thumbnail";
+import type { ModelRecord } from "@/features/invitation-templates/types";
 import { downloadTicket } from "../qr";
 import { GenerateDialog } from "./generate-dialog";
-import { TicketQr } from "./ticket-qr";
 
 type Props = { id: string; lang: Locale; t: Dictionary["organizer"]; userName: string };
-
-const THEMES = [
-  { id: "imperial", category: "MARIAGE", image: "/images/landing/mariage.jpg" },
-  { id: "nocturne", category: "ANNIVERSAIRE", image: "/images/landing/anniversaire.jpg" },
-  { id: "lounge", category: "SOIREE_PRIVEE", image: "/images/landing/soiree-privee.jpg" },
-] as const;
 
 export function TicketsScreen({ id, lang, t, userName }: Props) {
   const s = t.screens.tickets;
   const c = t.screens.common;
+  const l = templateTexts(lang).library;
   const state = useEventData(id, lang);
   const data = state.data;
   const locale = lang === "fr" ? "fr-FR" : "en-GB";
 
   const [draft, setDraft] = useState<TicketDesign | null>(null);
-  const [category, setCategory] = useState<keyof typeof s.categories>("all");
+  const [category, setCategory] = useState<keyof typeof l.categories>("all");
+  const [modelId, setModelId] = useState<number | null>(null);
+  const [trying, setTrying] = useState<ModelRecord | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -45,7 +48,12 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
 
   const design = data ? (draft ?? currentDesign(data, locale)) : null;
-  const theme = THEMES.find((item) => item.id === design?.theme) ?? THEMES[0];
+  const model = data ? (data.models.find((item) => item.id === modelId) ?? currentModel(data)) : undefined;
+  const config = resolveConfig(model?.configuration, design?.theme);
+  const theme = model && config.composant === "classique" ? config.reglages.theme : (design?.theme ?? "imperial");
+  // La bibliothèque montre les modèles publiés, et celui déjà utilisé même s'il a été retiré.
+  const library = data?.models.filter((item) => item.statut === "ACTIF" || item.id === model?.id) ?? [];
+  const published = data?.models.filter((item) => item.statut === "ACTIF").length ?? 0;
   const set = <K extends keyof TicketDesign>(key: K, value: TicketDesign[K]) => design && setDraft({ ...design, [key]: value });
 
   const rows = data ? guestRows(data) : [];
@@ -81,17 +89,21 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
     if (!data.invitations.length) return setNotice({ message: s.savedLater });
     setSaving(true);
     let failed = 0;
+    const stored = storedDesign(data, { ...design, theme: theme as TicketDesign["theme"] }, locale);
     // Le design est recopié sur chaque invitation, par petits lots.
     for (let i = 0; i < data.invitations.length; i += 4) {
       const results = await Promise.allSettled(
         data.invitations.slice(i, i + 4).map((invitation) =>
-          updateInvitation(invitation.id, { personnalisation: { ...invitation.personnalisation, ...design } })),
+          updateInvitation(invitation.id, {
+          personnalisation: { ...invitation.personnalisation, ...stored },
+          ...(model && model.id !== invitation.modele_id ? { modele_id: model.id } : {}),
+        })),
       );
       failed += results.filter((result) => result.status === "rejected").length;
     }
     await state.reload();
     setSaving(false);
-    if (!failed) setDraft(null);
+    if (!failed) { setDraft(null); setModelId(null); }
     setNotice(failed ? { message: c.error, error: true } : { message: fill(s.saved, { n: data.invitations.length }) });
   }
 
@@ -117,36 +129,31 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
     </>
   );
 
-  const ticketCard = (row: GuestRow | null, ticketCode: string | null, content: string) => design && (
-    <div className="flex w-full max-w-sm flex-col gap-gutter-md rounded-lg border-4 border-outline-dark bg-very-dark-purple p-gutter-md text-pure-white shadow-2xl">
-      <div className="relative h-44 overflow-hidden rounded-md border border-outline-dark">
-        <Image src={theme.image} alt="" fill sizes="384px" className="object-cover" />
-      </div>
-      <div className="flex flex-col gap-gutter-xs px-2 text-center break-words">
-        <span className="font-label text-label-sm text-lavender">{fill(s.ticketFor, { n: row?.places ?? 1 })}</span>
-        <p className="font-display text-headline-md">{design.titre}</p>
-        {design.message && <p className="font-body text-body-sm text-lavender">{design.message}</p>}
-        <div className="flex flex-col pt-2 font-label text-label-sm">
-          <span>{design.date_affichee}</span>
-          <span className="text-lavender">{design.lieu_affiche}</span>
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-gutter-md rounded-md border border-outline-dark bg-surface-card-dark p-gutter-md">
-        <div className="flex min-w-0 flex-col gap-1">
-          {design.afficher_invite && (
-            <>
-              <span className="font-label text-label-sm text-lavender">{s.guest}</span>
-              <span className="font-title text-title-md break-words">{row ? guestName(row.guest) : s.previewGuest}</span>
-            </>
-          )}
-          <span className="font-mono text-mono-sm text-lavender">{ticketCode ?? "VLR-XXXXXXXX"}</span>
-        </div>
-        <TicketQr content={content} label="QR code" className="h-24 w-24" />
-      </div>
-    </div>
+  const dataFor = (row: GuestRow | null, code: string) => buildData(
+    data!.event,
+    { ...storedDesign(data!, design!, locale), places: row?.places ?? 1 },
+    row ? guestName(row.guest) : s.previewGuest,
+    code,
+    "VALIDE",
+  );
+  const ticketCard = (row: GuestRow | null, code: string | null) => design && (
+    config.composant === "enveloppe"
+      ? <div className="w-full" style={{ "--ve-accent": config.reglages.accent, "--ve-ink": config.reglages.encre } as CSSProperties}><EnvelopeCard data={{ ...dataFor(row, code ?? "VELORA-APERCU"), ...(code ? {} : { reference: "VLR-XXXXXXXX" }) }} lang={lang} /></div>
+      : <ClassicCard data={dataFor(row, code ?? "VELORA-APERCU")} lang={lang} theme={theme} code={code ? undefined : null} />
   );
 
   const sample = rows.find((row) => row.ticket) ?? null;
+  const link = (row: GuestRow) =>
+    row.invitation?.jeton_acces ? `${window.location.origin}/${lang}/invitation/${row.invitation.jeton_acces}` : null;
+
+  async function copyLink(row: GuestRow) {
+    const url = link(row);
+    setPreview(null);
+    if (!url) return setNotice({ message: l.noLink, error: true });
+    // Le presse-papiers n'existe qu'en HTTPS ou sur localhost : sinon on montre le lien.
+    const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+    setNotice({ message: copied ? l.copied : url });
+  }
 
   return (
     <EventShell lang={lang} t={t} userName={userName} eventId={id} eventName={data?.event.nom} active="tickets" title={s.title} subtitle={s.subtitle} actions={actions}>
@@ -158,7 +165,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
           <KpiRow label={s.kpiLabel}>
             <Kpi label={s.generated} icon={<TicketIcon size={20} aria-hidden="true" />} value={tickets.length} note={fill(s.onGuests, { n: rows.length })} />
             <Kpi label={s.active} icon={<QrCode size={20} aria-hidden="true" />} value={active} note={fill(s.activeNote, { used, other: tickets.length - active - used })} />
-            <Kpi label={s.models} icon={<Palette size={20} aria-hidden="true" />} value={THEMES.length} note={fill(s.activeModel, { name: s.themes[design.theme] })} />
+            <Kpi label={s.models} icon={<Palette size={20} aria-hidden="true" />} value={published} note={fill(s.activeModel, { name: model?.nom ?? s.themes[design.theme] })} />
             <Kpi dark label={s.remaining} icon={<Hourglass size={20} aria-hidden="true" />} value={without.length} aside={s.ready} note={s.remainingNote} />
           </KpiRow>
 
@@ -166,30 +173,44 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
             <div className="flex flex-wrap items-center justify-between gap-gutter-md">
               <SectionTitle title={s.library} hint={s.libraryHint} />
               <div className="flex flex-wrap gap-gutter-xs">
-                {(Object.keys(s.categories) as (keyof typeof s.categories)[]).map((key) => (
-                  <button key={key} type="button" aria-pressed={category === key} onClick={() => setCategory(key)} className={`cursor-pointer rounded-full px-3.5 py-1.5 font-label text-label-sm ${category === key ? "bg-primary-purple text-pure-white" : "bg-surface-lavender text-primary-purple"}`}>
-                    {s.categories[key]}
-                  </button>
-                ))}
+                {(Object.keys(l.categories) as (keyof typeof l.categories)[])
+                  .filter((key) => key === "all" || library.some((item) => item.configuration?.categorie === key))
+                  .map((key) => (
+                    <button key={key} type="button" aria-pressed={category === key} onClick={() => setCategory(key)} className={`cursor-pointer rounded-full px-3.5 py-1.5 font-label text-label-sm ${category === key ? "bg-primary-purple text-pure-white" : "bg-surface-lavender text-primary-purple"}`}>
+                      {l.categories[key]}
+                    </button>
+                  ))}
               </div>
             </div>
+            {library.length === 0 && <p className="font-body text-body-sm text-muted-light">{l.empty}</p>}
             <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
-              {THEMES.filter((item) => category === "all" || item.category === category).map((item) => (
-                <button key={item.id} type="button" aria-pressed={design.theme === item.id} onClick={() => set("theme", item.id)} className={`cursor-pointer overflow-hidden rounded-md text-left ${design.theme === item.id ? "border-2 border-vibrant-purple bg-surface-lavender/40" : "border border-outline-light hover:border-vibrant-purple"}`}>
-                  <span className="relative block h-32"><Image src={item.image} alt="" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></span>
-                  <span className="flex items-center justify-between gap-gutter-sm p-3">
-                    <span className="font-title text-title-md">{s.themes[item.id]}</span>
-                    {design.theme === item.id ? <Badge tone="solid">{s.activeBadge}</Badge> : <span className="font-label text-label-sm text-muted-light">{s.categories[item.category]}</span>}
-                  </span>
-                </button>
+              {library.filter((item) => category === "all" || item.configuration?.categorie === category).map((item) => (
+                <div key={item.id} className={`flex flex-col overflow-hidden rounded-md ${model?.id === item.id ? "border-2 border-vibrant-purple bg-surface-lavender/40" : "border border-outline-light"}`}>
+                  <button type="button" aria-pressed={model?.id === item.id} onClick={() => setModelId(item.id)} className="cursor-pointer text-left">
+                    <Thumbnail config={item.configuration} />
+                    <span className="flex items-center justify-between gap-gutter-sm p-3">
+                      <span className="font-title text-title-md break-words">{item.nom}</span>
+                      {model?.id === item.id && <Badge tone="solid">{s.activeBadge}</Badge>}
+                    </span>
+                  </button>
+                  <div className="mt-auto flex items-center justify-between gap-gutter-sm px-3 pb-3">
+                    <span className="font-label text-label-sm text-muted-light">{item.statut === "ACTIF" ? (l.categories[item.configuration?.categorie as keyof typeof l.categories] ?? "") : l.unpublished}</span>
+                    <button type="button" onClick={() => setTrying(item)} className={smallButton}>{l.preview}</button>
+                  </div>
+                </div>
               ))}
             </div>
+            {modelId !== null && data.invitations.some((i) => i.modele_id !== modelId) && <p role="status" className="font-body text-body-sm text-vibrant-purple">{l.needsSave}</p>}
           </section>
 
           <section className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12">
             <div className={`${card} lg:col-span-7`}>
               <h2 className="border-b border-outline-light pb-gutter-sm font-headline text-headline-md">{s.editor}</h2>
               <Field label={s.titleField}><input value={design.titre} maxLength={80} onChange={(e) => set("titre", e.target.value)} className={input} /></Field>
+              <Field label={l.celebrants}>
+                <input value={design.celebres ?? ""} maxLength={60} onChange={(e) => set("celebres", e.target.value)} className={input} />
+                <span className="font-body text-body-sm text-muted-light">{l.celebrantsHint}</span>
+              </Field>
               <Field label={s.message}><textarea rows={2} value={design.message} maxLength={220} onChange={(e) => set("message", e.target.value)} className={input} /></Field>
               <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
                 <Field label={s.date}><input value={design.date_affichee} maxLength={80} onChange={(e) => set("date_affichee", e.target.value)} className={input} /></Field>
@@ -210,7 +231,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
                 ))}
               </fieldset>
             </div>
-            <div className="flex justify-center lg:col-span-5">{ticketCard(sample, null, "VELORA-APERCU")}</div>
+            <div className="flex justify-center lg:col-span-5">{ticketCard(sample, null)}</div>
           </section>
 
           <section className={panel}>
@@ -296,23 +317,30 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
       )}
 
       {data && design && generating && (
-        <GenerateDialog t={t} eventId={data.event.id} guests={without} design={design} onClose={() => setGenerating(false)} onDone={done} />
+        <GenerateDialog t={t} eventId={data.event.id} guests={without} design={{ ...storedDesign(data, design, locale), theme: theme as TicketDesign["theme"] }} model={model?.statut === "ACTIF" ? model : undefined} onClose={() => setGenerating(false)} onDone={done} />
       )}
       {preview?.ticket && design && (
         <Modal title={s.preview} closeLabel={c.close} onClose={() => setPreview(null)}>
-          <div className="flex justify-center">{ticketCard(preview, shortCode(preview.ticket), preview.ticket.code_unique)}</div>
+          <div className="flex justify-center">{ticketCard(preview, preview.ticket.code_unique)}</div>
+          <div className="flex flex-wrap justify-center gap-gutter-sm">
+            <button type="button" onClick={() => void copyLink(preview)} className={outlineButton}>{l.copy}</button>
+            {link(preview) && <a href={link(preview)!} target="_blank" rel="noopener noreferrer" className={outlineButton}>{l.openPage}</a>}
+          </div>
           <button
             type="button"
             onClick={() => void downloadTicket({
-              title: design.titre, message: design.message, date: design.date_affichee, venue: design.lieu_affiche,
+              title: design.titre, message: design.message, date: design.date_affichee || defaultDate(data!, locale), venue: design.lieu_affiche,
               guest: design.afficher_invite ? guestName(preview.guest) : "",
-              code: shortCode(preview.ticket!), content: preview.ticket!.code_unique, background: theme.image,
+              code: shortCode(preview.ticket!), content: preview.ticket!.code_unique, background: CLASSIC_IMAGES[theme] ?? CLASSIC_IMAGES.imperial,
             })}
             className={gradientButton}
           >
             {s.download}
           </button>
         </Modal>
+      )}
+      {data && design && trying && (
+        <PreviewDialog config={trying.configuration} data={dataFor(sample, "VELORA-APERCU")} lang={lang} closeLabel={c.close} onClose={() => setTrying(null)} />
       )}
     </EventShell>
   );

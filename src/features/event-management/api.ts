@@ -1,3 +1,4 @@
+import type { ModelRecord } from "@/features/invitation-templates/types";
 import { apiClient } from "@/lib/api/client";
 import type {
   AgentRequest, Assignment, EventDashboardData, Evenement, EventWithGuests, Guest, Invitation,
@@ -62,7 +63,7 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
   const event = data.data;
   const mine = <T extends { evenement_id: number }>(items: T[]) => items.filter((i) => i.evenement_id === event.id);
 
-  const [events, organisations, guests, invitations, live, orders, assignments, agentRequests] = await Promise.all([
+  const [events, organisations, guests, invitations, live, orders, assignments, agentRequests, models] = await Promise.all([
     fetchAll<Evenement>("/evenements"),
     fetchAll<Organisation>("/organisations"),
     fetchAll<Guest>("/invites"),
@@ -71,9 +72,11 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     fetchAll<Order>("/commandes"),
     fetchAll<Assignment>("/affectations-agents"),
     fetchAll<AgentRequest>("/demandes-agents"),
+    fetchAll<ModelRecord>("/modeles-invitations").catch(() => []),
   ]);
 
   return {
+    models,
     event,
     events,
     organisations,
@@ -123,11 +126,13 @@ export async function issueTicket(
   guestId: number,
   type: string,
   personnalisation: Personalisation,
+  modeleId?: number | null,
 ): Promise<void> {
   const { data } = await apiClient.post<{ data: { id: number } }>("/invitations", {
     evenement_id: eventId,
     type_invitation: type,
     personnalisation,
+    ...(modeleId ? { modele_id: modeleId } : {}),
   });
   try {
     await apiClient.post("/billets", { invitation_id: data.data.id, invite_id: guestId, type_billet: type });
@@ -140,7 +145,7 @@ export async function issueTicket(
 
 export async function updateInvitation(
   id: number,
-  payload: { date_envoi?: string; canal_envoi?: string; personnalisation?: Personalisation },
+  payload: { date_envoi?: string; canal_envoi?: string; personnalisation?: Personalisation; modele_id?: number },
 ): Promise<void> {
   await apiClient.put(`/invitations/${id}`, payload);
 }

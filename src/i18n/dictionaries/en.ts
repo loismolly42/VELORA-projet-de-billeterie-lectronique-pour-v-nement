@@ -1,5 +1,6 @@
 import { eventScreensEn } from "./event-screens";
 import type { Dictionary } from "./fr";
+import { agentScreenEn } from "./agent-screen";
 
 export const en: Dictionary = {
     meta: {
@@ -780,6 +781,7 @@ export const en: Dictionary = {
             "genericError": "Creation failed. Please try again."
         }
     },
+    agent: agentScreenEn,
     spaces: {
         organizer: "Organizer space",
         agent: "Agent space",

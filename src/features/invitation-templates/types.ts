@@ -1,0 +1,54 @@
+import type { Locale } from "@/i18n/config";
+
+/** Contenu de `modeles_invitations.configuration`, recopié dans chaque invitation. */
+export type TemplateConfig = {
+  composant: string;
+  version: number;
+  categorie: string;
+  reglages: Record<string, string>;
+  fonctions: string[];
+};
+
+export type ModelStatus = "BROUILLON" | "ACTIF" | "INACTIF" | "ARCHIVE";
+
+export type ModelRecord = {
+  id: number;
+  nom: string;
+  description: string | null;
+  statut: ModelStatus;
+  configuration: TemplateConfig | null;
+  invitations_count?: number;
+};
+
+export type Rsvp = "CONFIRME" | "DECLINE";
+
+/** Données d'un billet, identiques pour tous les modèles. */
+export type InvitationData = {
+  titre: string;
+  celebres: string;
+  message: string;
+  eventType: string;
+  dateDebut: string;
+  dateFin: string | null;
+  /** Texte de date saisi par l'organisateur ; vide = date de l'événement. */
+  dateAffichee: string;
+  lieu: string;
+  adresse: string;
+  invite: string;
+  places: number;
+  /** Contenu du QR code : le code unique du billet, lu par l'espace Agent. */
+  code: string;
+  reference: string;
+  statutBillet: string;
+  statutEvenement: string;
+};
+
+export type TemplateProps = {
+  data: InvitationData;
+  lang: Locale;
+  settings: Record<string, string>;
+  features: string[];
+  rsvp: Rsvp | null;
+  /** Absent en aperçu : la réponse n'est alors pas enregistrée. */
+  onRespond?: (answer: Rsvp) => Promise<void>;
+};

@@ -154,3 +154,11 @@ details > summary::-webkit-details-marker {
     scroll-behavior: auto;
   }
 }
+
+/* Ligne de balayage du lecteur de QR code (espace Agent). */
+@keyframes scanline {
+  0%, 100% { transform: translateY(0); opacity: 0.4; }
+  50% { transform: translateY(180px); opacity: 1; }
+}
+.scanline { animation: scanline 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scanline { animation: none; } }

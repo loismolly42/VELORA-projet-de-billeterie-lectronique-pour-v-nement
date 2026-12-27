@@ -124,7 +124,7 @@ export const eventScreensFr = {
     rsvp: "Notifications automatiques des confirmations RSVP", rsvpHint: "Recevoir un résumé quotidien des réponses positives et refusées.",
     closure: "Clôture de l'événement", closureHint: "Archivez l'événement une fois les contrôles d'accès terminés.", closed: "Cet événement est clôturé.",
     close: "Clôturer l'événement", reopen: "Rouvrir l'événement", closeTitle: "Clôturer l'événement ?",
-    closeText: "L'événement sera marqué comme terminé et rangé dans vos archives. Vous pourrez le rouvrir. Attention : le serveur ne bloque pas encore les scans après la clôture.",
+    closeText: "L'événement sera marqué comme terminé et rangé dans vos archives. Vous pourrez le rouvrir. Le scanner de l'espace Agent sera désactivé.",
     confirmClose: "Confirmer la clôture", closedDone: "Événement clôturé.", reopenedDone: "Événement rouvert en brouillon.",
   },
 };
@@ -254,7 +254,7 @@ export const eventScreensEn: typeof eventScreensFr = {
     rsvp: "Automatic RSVP notifications", rsvpHint: "Receive a daily summary of accepted and declined replies.",
     closure: "Close the event", closureHint: "Archive the event once access control is over.", closed: "This event is closed.",
     close: "Close event", reopen: "Reopen event", closeTitle: "Close the event?",
-    closeText: "The event will be marked as finished and moved to your archive. You can reopen it. Note: the server does not yet block scans after closing.",
+    closeText: "The event will be marked as finished and moved to your archive. You can reopen it. The Agent space scanner will be disabled.",
     confirmClose: "Confirm", closedDone: "Event closed.", reopenedDone: "Event reopened as a draft.",
   },
 };

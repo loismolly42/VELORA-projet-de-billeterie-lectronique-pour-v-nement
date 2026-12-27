@@ -1,18 +1,32 @@
 import { notFound } from "next/navigation";
-import { LogoutButton } from "@/features/identity/components/logout-button";
+import { Suspense } from "react";
+import { AgentSpace } from "@/features/access-management/agent/agent-space";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getCurrentUser } from "@/lib/auth/current-user";
 
-// Page provisoire : sera remplacée par la maquette Stitch de cet espace.
-export default async function AgentDashboardPage({ params }: PageProps<"/[lang]/agent/dashboard">) {
+type Props = PageProps<"/[lang]/agent/dashboard">;
+
+export default function AgentDashboardPage({ params }: Props) {
+  return (
+    <Suspense fallback={null}>
+      <Content params={params} />
+    </Suspense>
+  );
+}
+
+async function Content({ params }: Pick<Props, "params">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { spaces } = getDictionary(lang);
+  const user = await getCurrentUser();
+  const dictionary = getDictionary(lang);
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-gutter-lg p-page-margin">
-      <h1 className="font-display text-headline-lg text-pure-white">{spaces.agent}</h1>
-      <LogoutButton lang={lang} label={spaces.logout} pendingLabel={spaces.loggingOut} />
-    </main>
+    <AgentSpace
+      lang={lang}
+      t={dictionary.agent}
+      types={dictionary.organizer.screens.common.types}
+      userName={user ? [user.prenom, user.nom].filter(Boolean).join(" ") : ""}
+    />
   );
 }

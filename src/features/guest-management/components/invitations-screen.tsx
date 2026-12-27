@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CircleCheck, Clock, Eye, FilePlus2, MoreVertical, Pencil, QrCode, RotateCcw, Search, Send,
+  CircleCheck, Clock, Copy, ExternalLink, Eye, FilePlus2, MoreVertical, Pencil, QrCode, RotateCcw, Search, Send,
   Trash2, Upload, UserCheck, UserPlus, Users, CheckCheck,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -12,12 +12,13 @@ import {
   Badge, fill, input, Kpi, KpiRow, LoadState, Modal, Notice, outlineButton, panel, smallButton,
 } from "@/features/event-management/components/ui";
 import { parseEventDate } from "@/features/event-management/dates";
-import { currentDesign, guestName, guestRows, shortCode, TICKET_TYPES, type GuestRow } from "@/features/event-management/tickets";
+import { currentDesign, currentModel, guestName, guestRows, shortCode, storedDesign, TICKET_TYPES, type GuestRow } from "@/features/event-management/tickets";
 import type { Guest } from "@/features/event-management/types";
 import { useEventData } from "@/features/event-management/use-event-data";
 import { GenerateDialog } from "@/features/ticketing/components/generate-dialog";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { templateTexts } from "@/i18n/dictionaries/invitation-templates";
 import { GuestForm, ImportDialog } from "./guest-dialogs";
 
 type Props = { id: string; lang: Locale; t: Dictionary["organizer"]; userName: string };
@@ -38,15 +39,17 @@ const whatsappNumber = (phone: string) => {
 export function InvitationsScreen({ id, lang, t, userName }: Props) {
   const s = t.screens.invitations;
   const c = t.screens.common;
+  const l = templateTexts(lang).library;
   const state = useEventData(id, lang);
   const data = state.data;
   const locale = lang === "fr" ? "fr-FR" : "en-GB";
 
-  const [tab, setTab] = useState<"all" | "generated">("all");
+  const [tab, setTab] = useState<"all" | "generated" | "pending" | "accepted" | "declined">("all");
   const [query, setQuery] = useState("");
   const [send, setSend] = useState("");
   const [type, setType] = useState("");
   const [date, setDate] = useState("");
+  const [rsvp, setRsvp] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -57,9 +60,13 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
   const rows = data ? guestRows(data) : [];
   const generated = rows.filter((row) => row.ticket);
   const sent = generated.filter((row) => row.invitation?.date_envoi).length;
+  const answerOf = (row: GuestRow) => (row.ticket ? (row.invitation?.reponse_rsvp ?? "none") : "");
+  const answers = { pending: "none", accepted: "CONFIRME", declined: "DECLINE" } as const;
+  const count = (value: string) => rows.filter((row) => answerOf(row) === value).length;
   const needle = query.trim().toLowerCase();
   const filtered = rows.filter((row) =>
-    (tab === "all" || row.ticket)
+    (tab === "all" || (tab === "generated" ? Boolean(row.ticket) : answerOf(row) === answers[tab]))
+    && (!rsvp || answerOf(row) === rsvp)
     && (!needle || [guestName(row.guest), row.guest.telephone, row.guest.email].join(" ").toLowerCase().includes(needle))
     && (!send || sendState(row) === send)
     && (!type || row.ticket?.type_billet === type)
@@ -112,6 +119,17 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
     setWorking(false);
   }
 
+  const link = (row: GuestRow) =>
+    row.invitation?.jeton_acces ? `${window.location.origin}/${lang}/invitation/${row.invitation.jeton_acces}` : null;
+
+  async function copyLink(row: GuestRow) {
+    const url = link(row);
+    if (!url) return setNotice({ message: l.noLink, error: true });
+    // Le presse-papiers n'existe qu'en HTTPS ou sur localhost : sinon on montre le lien.
+    const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+    setNotice({ message: copied ? l.copied : url });
+  }
+
   function whatsapp(row: GuestRow) {
     if (!data || !row.guest.telephone || !row.ticket) return;
     const message = fill(s.whatsappMessage, {
@@ -120,7 +138,7 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
       date: parseEventDate(data.event.date_debut).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }),
       venue: data.event.lieu,
       code: shortCode(row.ticket),
-    });
+    }) + (link(row) ? `\n${fill(l.linkLine, { url: link(row)! })}` : "");
     window.open(`https://wa.me/${whatsappNumber(row.guest.telephone)}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   }
 
@@ -140,6 +158,12 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
     return <Badge tone={value === "sent" ? "soft" : "outline"}><Icon size={14} aria-hidden="true" /> {s.send[value]}</Badge>;
   };
 
+  const rsvpBadge = (row: GuestRow) => {
+    const value = answerOf(row);
+    if (!value) return <span className="text-muted-light">—</span>;
+    return <Badge tone={value === "CONFIRME" ? "solid" : value === "DECLINE" ? "error" : "outline"}>{l.rsvp[value as keyof typeof l.rsvp]}</Badge>;
+  };
+
   const menuButton = (row: GuestRow) => (
     <button
       type="button"
@@ -147,7 +171,7 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
       aria-haspopup="menu"
       onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect();
-        setMenu({ row, top: Math.min(box.bottom + 4, window.innerHeight - 320), right: window.innerWidth - box.right });
+        setMenu({ row, top: Math.max(8, Math.min(box.bottom + 4, window.innerHeight - 380)), right: window.innerWidth - box.right });
       }}
       className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-outline-light hover:border-primary-purple"
     >
@@ -175,17 +199,15 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
     </>
   );
 
-  const tabButton = (label: string, count: number | string, key?: "all" | "generated") => (
+  const tabButton = (label: string, total: number, key: typeof tab) => (
     <button
       type="button"
       role="tab"
       aria-selected={key === tab}
-      disabled={!key}
-      title={key ? undefined : t.rsvpUnavailable}
-      onClick={() => key && filter(setTab)(key)}
+      onClick={() => filter(setTab)(key)}
       className={`flex shrink-0 cursor-pointer items-center gap-gutter-xs border-b-2 px-gutter-md py-3 font-label text-label-md whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${key === tab ? "border-primary-purple text-primary-purple" : "border-transparent text-muted-light"}`}
     >
-      {label} <Badge>{count}</Badge>
+      {label} <Badge>{total}</Badge>
     </button>
   );
 
@@ -200,16 +222,16 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
             <Kpi label={s.guests} icon={<Users size={20} aria-hidden="true" />} value={rows.length} note={data.orderedQuota ? fill(s.quota, { n: data.orderedQuota }) : s.noQuota} />
             <Kpi label={s.generated} icon={<QrCode size={20} aria-hidden="true" />} value={generated.length} note={fill(s.withoutTicket, { n: rows.length - generated.length })} />
             <Kpi label={s.sent} icon={<Send size={20} aria-hidden="true" />} value={sent} note={fill(s.toSend, { n: generated.length - sent })} />
-            <Kpi dark label={s.responses} icon={<UserCheck size={20} aria-hidden="true" />} value="—" note={t.rsvpUnavailable} />
+            <Kpi dark label={s.responses} icon={<UserCheck size={20} aria-hidden="true" />} value={count("CONFIRME") + count("DECLINE")} note={fill(l.answered, { yes: count("CONFIRME"), no: count("DECLINE") })} />
           </KpiRow>
 
           <section className={panel}>
             <div role="tablist" className="flex overflow-x-auto border-b border-outline-light px-gutter-sm">
               {tabButton(s.tabs.all, rows.length, "all")}
               {tabButton(s.tabs.generated, generated.length, "generated")}
-              {tabButton(s.tabs.pending, "—")}
-              {tabButton(s.tabs.accepted, "—")}
-              {tabButton(s.tabs.declined, "—")}
+              {tabButton(s.tabs.pending, count("none"), "pending")}
+              {tabButton(s.tabs.accepted, count("CONFIRME"), "accepted")}
+              {tabButton(s.tabs.declined, count("DECLINE"), "declined")}
             </div>
 
             <div className="flex flex-col gap-gutter-sm border-b border-outline-light p-gutter-md sm:p-gutter-lg">
@@ -224,13 +246,16 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
                   <option value="waiting">{s.send.waiting}</option>
                   <option value="sent">{s.send.sent}</option>
                 </select>
-                <select disabled title={t.rsvpUnavailable} aria-label={s.rsvpFilter} className={`${input} lg:w-auto!`}><option>{s.rsvpFilter}</option></select>
+                <select value={rsvp} onChange={(e) => filter(setRsvp)(e.target.value)} aria-label={s.rsvpFilter} className={`${input} lg:w-auto!`}>
+                  <option value="">{s.rsvpFilter}</option>
+                  {(["none", "CONFIRME", "DECLINE"] as const).map((value) => <option key={value} value={value}>{l.rsvp[value]}</option>)}
+                </select>
                 <select value={type} onChange={(e) => filter(setType)(e.target.value)} aria-label={s.typeFilter} className={`${input} lg:w-auto!`}>
                   <option value="">{s.typeFilter}</option>
                   {TICKET_TYPES.map((code) => <option key={code} value={code}>{c.types[code]}</option>)}
                 </select>
                 <input type="date" value={date} onChange={(e) => filter(setDate)(e.target.value)} aria-label={s.dateFilter} className={`${input} lg:w-auto!`} />
-                <button type="button" onClick={() => { setQuery(""); setSend(""); setType(""); setDate(""); setTab("all"); setPage(1); }} className={`${smallButton} inline-flex items-center justify-center gap-gutter-xs`}>
+                <button type="button" onClick={() => { setQuery(""); setSend(""); setType(""); setDate(""); setRsvp(""); setTab("all"); setPage(1); }} className={`${smallButton} inline-flex items-center justify-center gap-gutter-xs`}>
                   <RotateCcw size={14} aria-hidden="true" /> {s.reset}
                 </button>
               </div>
@@ -284,7 +309,7 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
                           </td>
                           <td className="px-3 py-3">{typeBadge(row)}</td>
                           <td className="px-3 py-3">{sendBadge(row)}</td>
-                          <td className="px-3 py-3 text-muted-light" title={t.rsvpUnavailable}>—</td>
+                          <td className="px-3 py-3">{rsvpBadge(row)}</td>
                           <td className="px-3 py-3 whitespace-nowrap">{sentDate(row)}</td>
                           <td className="py-3 pr-gutter-lg pl-3"><div className="flex justify-end">{menuButton(row)}</div></td>
                         </tr>
@@ -304,7 +329,7 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
                         </div>
                         {menuButton(row)}
                       </div>
-                      <div className="flex flex-wrap gap-gutter-xs">{row.ticket && typeBadge(row)}{sendBadge(row)}</div>
+                      <div className="flex flex-wrap gap-gutter-xs">{row.ticket && typeBadge(row)}{sendBadge(row)}{row.ticket && rsvpBadge(row)}</div>
                     </li>
                   ))}
                 </ul>
@@ -332,18 +357,19 @@ export function InvitationsScreen({ id, lang, t, userName }: Props) {
             {menuItem(s.menu.details, <Eye size={16} aria-hidden="true" />, () => setDialog({ kind: "details", row: menu.row }))}
             {menuItem(s.menu.edit, <Pencil size={16} aria-hidden="true" />, () => setDialog({ kind: "edit", row: menu.row }))}
             {menuItem(s.menu.generate, <QrCode size={16} aria-hidden="true" />, () => setDialog({ kind: "generate", guests: [menu.row.guest] }), Boolean(menu.row.ticket))}
+            {menuItem(l.copy, <Copy size={16} aria-hidden="true" />, () => void copyLink(menu.row), !menu.row.ticket)}
+            {menuItem(l.openPage, <ExternalLink size={16} aria-hidden="true" />, () => { window.open(link(menu.row)!, "_blank", "noopener,noreferrer"); }, !menu.row.invitation?.jeton_acces)}
             {menuItem(s.menu.whatsapp, <Send size={16} aria-hidden="true" />, () => whatsapp(menu.row), !menu.row.ticket || !menu.row.guest.telephone)}
             {menuItem(s.menu.markSent, <CheckCheck size={16} aria-hidden="true" />, () => void markSent([menu.row]), !menu.row.ticket || Boolean(menu.row.invitation?.date_envoi))}
-            {menuItem(s.menu.rsvp, <UserCheck size={16} aria-hidden="true" />, () => undefined, true, t.rsvpUnavailable)}
             {menuItem(s.menu.delete, <Trash2 size={16} aria-hidden="true" />, () => setDialog({ kind: "delete", row: menu.row }), Boolean(menu.row.ticket), menu.row.ticket ? s.hasTicket : undefined)}
           </div>
         </>
       )}
 
-      {data && dialog?.kind === "add" && <GuestForm t={t} eventId={data.event.id} design={currentDesign(data, locale)} onClose={() => setDialog(null)} onDone={done} />}
-      {data && dialog?.kind === "edit" && <GuestForm t={t} eventId={data.event.id} design={currentDesign(data, locale)} row={dialog.row} onClose={() => setDialog(null)} onDone={done} />}
+      {data && dialog?.kind === "add" && <GuestForm t={t} eventId={data.event.id} design={storedDesign(data, currentDesign(data, locale), locale)} modelId={currentModel(data)?.statut === "ACTIF" ? currentModel(data)?.id : undefined} onClose={() => setDialog(null)} onDone={done} />}
+      {data && dialog?.kind === "edit" && <GuestForm t={t} eventId={data.event.id} design={storedDesign(data, currentDesign(data, locale), locale)} modelId={currentModel(data)?.statut === "ACTIF" ? currentModel(data)?.id : undefined} row={dialog.row} onClose={() => setDialog(null)} onDone={done} />}
       {data && dialog?.kind === "import" && <ImportDialog t={t} eventId={data.event.id} existing={data.guests} onClose={() => setDialog(null)} onDone={done} />}
-      {data && dialog?.kind === "generate" && <GenerateDialog t={t} eventId={data.event.id} guests={dialog.guests} design={currentDesign(data, locale)} onClose={() => setDialog(null)} onDone={done} />}
+      {data && dialog?.kind === "generate" && <GenerateDialog t={t} eventId={data.event.id} guests={dialog.guests} design={storedDesign(data, currentDesign(data, locale), locale)} model={currentModel(data)?.statut === "ACTIF" ? currentModel(data) : undefined} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === "details" && (
         <Modal title={guestName(dialog.row.guest)} closeLabel={c.close} onClose={() => setDialog(null)}>
           <dl className="flex flex-col gap-gutter-sm font-body text-body-sm">

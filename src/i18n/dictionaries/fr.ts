@@ -1,6 +1,7 @@
 // Dictionnaire français = référence. Le dictionnaire anglais (en.ts) doit avoir la même structure :
 // TypeScript signale tout texte manquant.
 import { eventScreensFr } from "./event-screens";
+import { agentScreenFr } from "./agent-screen";
 
 export const fr = {
     meta: {
@@ -788,6 +789,7 @@ export const fr = {
             "genericError": "La création a échoué. Réessayez."
         }
     },
+    agent: agentScreenFr,
     spaces: {
         organizer: "Espace organisateur",
         agent: "Espace agent",

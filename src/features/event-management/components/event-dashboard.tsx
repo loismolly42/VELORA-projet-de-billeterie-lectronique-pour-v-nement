@@ -8,6 +8,7 @@ import { eventPath, EventShell } from "@/components/organizer/event-shell";
 import { gradientButton } from "@/components/organizer/shell-frame";
 import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { templateTexts } from "@/i18n/dictionaries/invitation-templates";
 import { getPhase, parseEventDate } from "../dates";
 import type { EventDashboardData } from "../types";
 import { useEventData } from "../use-event-data";
@@ -116,7 +117,7 @@ export function EventDashboard({ id, lang, t, userName }: Props) {
         <section aria-label={d.kpiLabel} className="grid grid-cols-1 gap-gutter-md md:grid-cols-2 xl:grid-cols-4">
           <Kpi label={d.guests} icon={<Users size={20} aria-hidden="true" />} value={guests.length} note={d.guestsNote} />
           <Kpi label={d.invitations} icon={<Send size={20} aria-hidden="true" />} value={invitations.length} aside={`• ${sent} ${d.sent}`} note={`${invitations.length - sent} ${d.pending}`} />
-          <Kpi label={d.rsvp} icon={<UserCheck size={20} aria-hidden="true" />} value="—" note={t.rsvpUnavailable} />
+          <Kpi label={d.rsvp} icon={<UserCheck size={20} aria-hidden="true" />} value={(data?.invitations ?? []).filter((i) => i.reponse_rsvp === "CONFIRME").length} note={templateTexts(lang).library.answered.replace("{yes}", String((data?.invitations ?? []).filter((i) => i.reponse_rsvp === "CONFIRME").length)).replace("{no}", String((data?.invitations ?? []).filter((i) => i.reponse_rsvp === "DECLINE").length))} />
           <Kpi dark label={d.arrived} icon={<ScanQrCode size={20} aria-hidden="true" />} value={arrived} aside={`/ ${expected} ${d.expected}`} note={d.arrivedNote} />
         </section>
 

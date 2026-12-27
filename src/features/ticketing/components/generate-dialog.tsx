@@ -15,11 +15,12 @@ type Props = {
   /** Invités sans billet à traiter. */
   guests: Guest[];
   design: TicketDesign;
+  model?: { id: number; nom: string };
   onClose: () => void;
   onDone: (message: string, failed: number) => void;
 };
 
-export function GenerateDialog({ t, eventId, guests, design, onClose, onDone }: Props) {
+export function GenerateDialog({ t, eventId, guests, design, model, onClose, onDone }: Props) {
   const m = t.screens.tickets.modal;
   const c = t.screens.common;
   const [type, setType] = useState<string>("STANDARD");
@@ -32,7 +33,7 @@ export function GenerateDialog({ t, eventId, guests, design, onClose, onDone }: 
     // Un par un : en cas de coupure, les billets déjà créés restent cohérents.
     for (const [index, guest] of guests.entries()) {
       try {
-        await issueTicket(eventId, guest.id, type, { ...design, places: DEFAULT_PLACES[type] });
+        await issueTicket(eventId, guest.id, type, { ...design, places: DEFAULT_PLACES[type] }, model?.id);
       } catch {
         failed += 1;
       }
@@ -49,7 +50,7 @@ export function GenerateDialog({ t, eventId, guests, design, onClose, onDone }: 
         <>
           <div className="flex items-start gap-gutter-sm rounded-base border border-outline-light bg-surface-lavender/50 p-gutter-md">
             <QrCode size={22} className="shrink-0 text-primary-purple" aria-hidden="true" />
-            <p className="font-body text-body-md">{fill(m.text, { n: guests.length, model: t.screens.tickets.themes[design.theme] })}</p>
+            <p className="font-body text-body-md">{fill(m.text, { n: guests.length, model: model?.nom ?? t.screens.tickets.themes[design.theme] })}</p>
           </div>
           <Field label={m.type}>
             <select value={type} onChange={(e) => setType(e.target.value)} disabled={busy} className={input}>

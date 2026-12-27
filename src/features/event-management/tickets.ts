@@ -1,3 +1,4 @@
+import type { ModelRecord } from "@/features/invitation-templates/types";
 import { parseEventDate } from "./dates";
 import type { EventDashboardData, Guest, Invitation, Personalisation, Ticket, TicketDesign } from "./types";
 
@@ -30,22 +31,47 @@ export function guestRows({ guests, tickets, invitations }: EventDashboardData):
   });
 }
 
+const latest = (invitations: Invitation[]) => [...invitations].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+
+export function defaultDate(data: EventDashboardData, locale: string): string {
+  const start = parseEventDate(data.event.date_debut);
+  return `${start.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • ${start.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** Modèle en vigueur : celui des invitations les plus récentes, sinon le premier publié. */
+export function currentModel(data: EventDashboardData): ModelRecord | undefined {
+  const used = latest(data.invitations).find((i) => i.modele_id)?.modele_id;
+  const published = data.models.filter((m) => m.statut === "ACTIF");
+  // Invitations antérieures à la bibliothèque : le modèle classique de leur thème.
+  const theme = latest(data.invitations).find((i) => i.personnalisation?.theme)?.personnalisation?.theme;
+  return data.models.find((m) => m.id === used)
+    ?? (theme ? published.find((m) => m.configuration?.composant === "classique" && m.configuration.reglages.theme === theme) : undefined)
+    ?? (theme ? undefined : published[0]);
+}
+
 /** Design en vigueur : celui enregistré le plus récemment, sinon les informations de l'événement. */
 export function currentDesign(data: EventDashboardData, locale: string): TicketDesign {
-  const saved: Personalisation | undefined = data.invitations
-    .filter((i) => i.personnalisation?.theme)
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]?.personnalisation ?? undefined;
-  const start = parseEventDate(data.event.date_debut);
-  const when = `${start.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • ${start.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`;
+  const saved: Personalisation | undefined = latest(data.invitations)
+    .find((i) => i.personnalisation?.theme)?.personnalisation ?? undefined;
   const theme = saved?.theme
     ?? (data.event.type_evenement === "ANNIVERSAIRE" ? "nocturne" : data.event.type_evenement === "SOIREE_PRIVEE" ? "lounge" : "imperial");
 
   return {
     theme,
     titre: saved?.titre ?? data.event.nom,
+    celebres: saved?.celebres ?? "",
     message: saved?.message ?? "",
-    date_affichee: saved?.date_affichee ?? when,
-    lieu_affiche: saved?.lieu_affiche ?? data.event.lieu,
+    date_affichee: saved?.date_affichee || defaultDate(data, locale),
+    lieu_affiche: saved?.lieu_affiche || data.event.lieu,
     afficher_invite: saved?.afficher_invite ?? true,
+  };
+}
+
+/** Ce qu'on enregistre : une date ou un lieu non modifiés restent liés à l'événement. */
+export function storedDesign(data: EventDashboardData, design: TicketDesign, locale: string): TicketDesign {
+  return {
+    ...design,
+    date_affichee: design.date_affichee === defaultDate(data, locale) ? "" : design.date_affichee,
+    lieu_affiche: design.lieu_affiche === data.event.lieu ? "" : design.lieu_affiche,
   };
 }

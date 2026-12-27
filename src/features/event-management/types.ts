@@ -1,3 +1,4 @@
+import type { ModelRecord, Rsvp, TemplateConfig } from "@/features/invitation-templates/types";
 // Formats renvoyés par l'API Laravel (EvenementResource, OrganisationResource, InviteResource).
 
 export type Organisation = {
@@ -37,6 +38,7 @@ export type Guest = { id: number; nom: string; prenom: string | null; email: str
 export type TicketDesign = {
   theme: "imperial" | "nocturne" | "lounge";
   titre: string;
+  celebres?: string;
   message: string;
   date_affichee: string;
   lieu_affiche: string;
@@ -51,6 +53,10 @@ export type Invitation = {
   type_invitation: string;
   canal_envoi: string | null;
   date_envoi: string | null;
+  modele_id: number | null;
+  configuration_snapshot: TemplateConfig | null;
+  jeton_acces?: string | null;
+  reponse_rsvp: Rsvp | null;
   personnalisation: Personalisation | null;
   updated_at: string;
 };
@@ -134,6 +140,8 @@ export type EventDashboardData = {
   events: Evenement[];
   organisations: Organisation[];
   guests: Guest[];
+  /** Modèles de billets visibles par le compte connecté. */
+  models: ModelRecord[];
   invitations: Invitation[];
   tickets: Ticket[];
   orders: Order[];

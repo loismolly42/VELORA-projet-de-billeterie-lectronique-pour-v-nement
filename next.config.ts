@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  /* config options here */
+  // Permet de tester en développement depuis un téléphone du même réseau Wi-Fi.
   allowedDevOrigins: ["192.168.1.125"],
   cacheComponents: true,
   partialPrefetching: true,
