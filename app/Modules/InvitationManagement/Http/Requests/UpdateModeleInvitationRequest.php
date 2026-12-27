@@ -25,7 +25,7 @@ class UpdateModeleInvitationRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string'],
             'fichier_fond' => ['sometimes', 'nullable', 'string', 'max:255'],
             'configuration' => ['sometimes', 'nullable', 'array'],
-            'statut' => ['sometimes', 'required', 'string', 'max:255'],
+            'statut' => ['sometimes', 'required', 'string', 'in:BROUILLON,ACTIF,INACTIF,ARCHIVE'],
         ];
     }
 }

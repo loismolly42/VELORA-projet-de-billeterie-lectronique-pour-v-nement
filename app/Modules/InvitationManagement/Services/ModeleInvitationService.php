@@ -11,7 +11,7 @@ class ModeleInvitationService
 {
     public function paginate(User $user, int $perPage): LengthAwarePaginator
     {
-        $query = ModeleInvitation::query()->latest();
+        $query = ModeleInvitation::query()->withCount('invitations')->latest();
 
         if (! $user->hasRole('ADMIN')) {
             $query->where('statut', 'ACTIF');

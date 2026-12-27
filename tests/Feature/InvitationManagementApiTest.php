@@ -244,6 +244,9 @@ class InvitationManagementApiTest extends TestCase
             $table->string('statut')->default('CREEE');
             $table->json('personnalisation')->nullable();
             $table->json('configuration_snapshot')->nullable();
+            $table->string('jeton_acces', 64)->nullable()->unique();
+            $table->string('reponse_rsvp')->nullable();
+            $table->dateTime('date_reponse')->nullable();
             $table->timestamps();
         });
 

@@ -34,13 +34,17 @@ class InvitationService
                 ? ModeleInvitation::query()->findOrFail($attributes['modele_id'])
                 : null;
 
-            return Invitation::query()->create([
+            $invitation = new Invitation([
                 ...$attributes,
                 'reference' => (string) Str::ulid(),
                 'date_creation' => now(),
                 'configuration_snapshot' => $template?->configuration,
                 'statut' => $attributes['statut'] ?? 'CREEE',
-            ])->refresh();
+            ]);
+            // Jamais fourni par le client : il protège le lien de l'invité.
+            $invitation->forceFill(['jeton_acces' => Str::random(40)])->save();
+
+            return $invitation->refresh();
         });
     }
 
@@ -49,6 +53,13 @@ class InvitationService
      */
     public function update(Invitation $invitation, array $attributes): Invitation
     {
+        // Changement de modèle : la copie de sa configuration est rafraîchie.
+        if (array_key_exists('modele_id', $attributes) && $attributes['modele_id'] != $invitation->modele_id) {
+            $attributes['configuration_snapshot'] = $attributes['modele_id']
+                ? ModeleInvitation::query()->findOrFail($attributes['modele_id'])->configuration
+                : null;
+        }
+
         $invitation->update($attributes);
 
         return $invitation->refresh();

@@ -25,6 +25,13 @@ class InvitationResource extends JsonResource
             'statut' => $this->statut,
             'personnalisation' => $this->personnalisation,
             'configuration_snapshot' => $this->configuration_snapshot,
+            // Le lien de l'invité n'est pas communiqué aux agents.
+            'jeton_acces' => $this->when(
+                $request->user()?->hasRole('ORGANISATEUR') || $request->user()?->hasRole('ADMIN'),
+                fn () => $this->jeton_acces,
+            ),
+            'reponse_rsvp' => $this->reponse_rsvp,
+            'date_reponse' => $this->date_reponse,
             'evenement' => new EvenementResource($this->whenLoaded('evenement')),
             'modele' => new ModeleInvitationResource($this->whenLoaded('modele')),
             'created_at' => $this->created_at,

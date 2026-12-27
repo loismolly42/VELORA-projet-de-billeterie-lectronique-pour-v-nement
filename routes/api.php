@@ -16,6 +16,7 @@ use App\Modules\Identity\Http\Controllers\UserController;
 use App\Modules\Identity\Http\Resources\UserResource;
 use App\Modules\InvitationManagement\Http\Controllers\InvitationController;
 use App\Modules\InvitationManagement\Http\Controllers\ModeleInvitationController;
+use App\Modules\InvitationManagement\Http\Controllers\PublicInvitationController;
 use App\Modules\Organization\Http\Controllers\OrganisationController;
 use App\Modules\Payments\Http\Controllers\PaiementController;
 use App\Modules\Ticketing\Http\Controllers\BilletController;
@@ -30,6 +31,12 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
+
+    // Invité sans compte : accès limité à sa propre invitation par son jeton.
+    Route::middleware('throttle:invitation-publique')->prefix('public/invitations/{jeton}')->group(function () {
+        Route::get('/', [PublicInvitationController::class, 'show']);
+        Route::post('/reponse', [PublicInvitationController::class, 'repondre']);
+    });
 
     Route::middleware('auth:sanctum')->group(function () {
 

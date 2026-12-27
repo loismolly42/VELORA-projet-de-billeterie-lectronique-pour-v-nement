@@ -30,7 +30,10 @@ use App\Modules\Payments\Models\Paiement;
 use App\Modules\Payments\Policies\PaiementPolicy;
 use App\Modules\Ticketing\Models\Billet;
 use App\Modules\Ticketing\Policies\BilletPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -48,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Limite par lien et non par adresse IP : le serveur Next.js relaie tous les invités.
+        RateLimiter::for('invitation-publique', fn (Request $request) => Limit::perMinute(30)
+            ->by((string) $request->route('jeton')));
+
         Gate::policy(HistoriqueAction::class, HistoriqueActionPolicy::class);
         Gate::policy(Agent::class, AgentPolicy::class);
         Gate::policy(AffectationAgent::class, AffectationAgentPolicy::class);

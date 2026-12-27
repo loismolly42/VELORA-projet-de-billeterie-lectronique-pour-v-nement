@@ -23,6 +23,8 @@ class Invitation extends Model
         'statut',
         'personnalisation',
         'configuration_snapshot',
+        'reponse_rsvp',
+        'date_reponse',
     ];
 
     protected function casts(): array
@@ -32,6 +34,7 @@ class Invitation extends Model
             'date_envoi' => 'datetime',
             'personnalisation' => 'array',
             'configuration_snapshot' => 'array',
+            'date_reponse' => 'datetime',
         ];
     }
 
