@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSameOrigin } from "@/lib/api/origin";
-import { laravelRequest } from "@/lib/api/server";
+import { laravelRequest, UPLOAD_TIMEOUT_MS } from "@/lib/api/server";
 import { clearSessionToken, getSessionToken } from "@/lib/auth/session";
 
 // Relais générique : /api/<chemin> → Laravel /api/v1/<chemin>, avec le jeton du
@@ -33,6 +33,7 @@ async function forward(request: NextRequest, { params }: Context) {
             token,
             body: hasBody ? await request.arrayBuffer() : undefined,
             contentType: request.headers.get("content-type"),
+            timeoutMs: request.headers.get("content-type")?.startsWith("multipart/") ? UPLOAD_TIMEOUT_MS : undefined,
         });
     } catch {
         return NextResponse.json(

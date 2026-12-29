@@ -1,4 +1,4 @@
-import type { ModelRecord, Rsvp, TemplateConfig } from "@/features/invitation-templates/types";
+import type { ModelRecord, Rsvp, TemplateConfig, ImportedVersion } from "@/features/invitation-templates/types";
 // Formats renvoyés par l'API Laravel (EvenementResource, OrganisationResource, InviteResource).
 
 export type Organisation = {
@@ -55,6 +55,7 @@ export type Invitation = {
   date_envoi: string | null;
   modele_id: number | null;
   configuration_snapshot: TemplateConfig | null;
+  modele_version?: ImportedVersion | null;
   jeton_acces?: string | null;
   reponse_rsvp: Rsvp | null;
   personnalisation: Personalisation | null;
@@ -69,6 +70,7 @@ export type Ticket = {
   invitation_id: number;
   invite_id: number | null;
   date_utilisation: string | null;
+  date_expiration?: string | null;
   invitation?: { evenement_id: number };
 };
 

@@ -11,6 +11,22 @@ export type TemplateConfig = {
 
 export type ModelStatus = "BROUILLON" | "ACTIF" | "INACTIF" | "ARCHIVE";
 
+/** Version d'un modèle importé (ZIP) : ce qu'il faut pour l'afficher. */
+export type ImportedVersion = {
+  id?: number;
+  numero: number;
+  cle: string;
+  entree: string;
+  miniature: string | null;
+  type: "INTERACTIVE" | "ANIMEE" | "CLASSIQUE";
+  fonctions: string[];
+};
+
+export const IMPORTED = "importe";
+export const isImported = (config: Partial<TemplateConfig> | null | undefined) => config?.composant === IMPORTED;
+export const fileUrl = (version: ImportedVersion, path: string) =>
+  `/modeles/${version.cle}/${path.split("/").map(encodeURIComponent).join("/")}`;
+
 export type ModelRecord = {
   id: number;
   nom: string;
@@ -18,6 +34,9 @@ export type ModelRecord = {
   statut: ModelStatus;
   configuration: TemplateConfig | null;
   invitations_count?: number;
+  version_publiee?: ImportedVersion | null;
+  /** Réservée à l'administrateur. */
+  derniere_version?: ImportedVersion | null;
 };
 
 export type Rsvp = "CONFIRME" | "DECLINE";

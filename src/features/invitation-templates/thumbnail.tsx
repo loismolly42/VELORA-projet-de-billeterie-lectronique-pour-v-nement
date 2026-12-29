@@ -1,9 +1,20 @@
+import { FolderArchive } from "lucide-react";
 import Image from "next/image";
 import { resolveConfig } from "./registry";
 import { CLASSIC_IMAGES } from "./templates/classique/card";
-import type { TemplateConfig } from "./types";
+import { fileUrl, type ImportedVersion, type TemplateConfig } from "./types";
 
-export function Thumbnail({ config }: { config: TemplateConfig | null }) {
+export function Thumbnail({ config, imported }: { config: TemplateConfig | null; imported?: ImportedVersion | null }) {
+  if (imported) {
+    return (
+      <span className="flex h-32 items-center justify-center bg-very-dark-purple text-lavender">
+        {imported.miniature
+          // eslint-disable-next-line @next/next/no-img-element -- fichier de l'archive, servi tel quel
+          ? <img src={fileUrl(imported, imported.miniature)} alt="" className="h-full w-full object-cover" />
+          : <FolderArchive size={32} aria-hidden="true" />}
+      </span>
+    );
+  }
   const { composant, reglages } = resolveConfig(config);
   if (composant === "classique") {
     return (

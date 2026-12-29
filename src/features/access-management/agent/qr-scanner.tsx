@@ -84,7 +84,7 @@ export function QrScanner({ t, paused, disabled, onCode }: Props) {
 
   return (
     <div className="flex flex-col gap-gutter-md">
-      <div className="flex items-center justify-between gap-gutter-sm">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <h2 className="font-headline text-headline-md">{t.scanTitle}</h2>
         <span className="rounded-full bg-surface-lavender px-3 py-1 font-label text-label-sm whitespace-nowrap text-on-surface-lavender">{live ? t.cameraOn : t.cameraOff}</span>
       </div>

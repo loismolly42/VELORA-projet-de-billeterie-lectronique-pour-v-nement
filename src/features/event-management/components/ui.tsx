@@ -91,7 +91,8 @@ export function Modal({ title, closeLabel, onClose, children }: { title: string;
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // Les fenêtres imbriquées remontent leur fermeture : seule la sienne compte.
+      onClose={(e) => e.target === ref.current && onClose()}
       aria-labelledby={titleId}
       className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-outline-light bg-pure-white p-gutter-lg text-on-surface-light shadow-2xl backdrop:bg-very-dark-purple/80"
     >

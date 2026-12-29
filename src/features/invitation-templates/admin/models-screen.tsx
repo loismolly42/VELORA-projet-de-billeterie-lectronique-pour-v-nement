@@ -1,233 +1,263 @@
 "use client";
 
-import { Archive, Eye, EyeOff, Gem, Pencil, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { gradientButton } from "@/components/organizer/shell-frame";
+import {
+  Brush, CircleCheck, ClipboardList, FilePen, FileUp, Hourglass, Inbox, LayoutGrid, PencilRuler, Plus, Search, SwatchBook, type LucideIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { fetchAll } from "@/features/event-management/api";
-import { Badge, card, fill, Field, input, Modal, Notice, outlineButton, smallButton } from "@/features/event-management/components/ui";
-import { LogoutButton } from "@/features/identity/components/logout-button";
+import { fill, Notice } from "@/features/event-management/components/ui";
 import type { Locale } from "@/i18n/config";
-import { templateTexts } from "@/i18n/dictionaries/invitation-templates";
+import { adminTexts } from "@/i18n/dictionaries/admin";
 import { apiClient } from "@/lib/api/client";
-import { sampleData } from "../data";
-import { PreviewDialog } from "../experience";
-import { resolveConfig, TEMPLATES } from "../registry";
-import { Thumbnail } from "../thumbnail";
-import type { ModelRecord, ModelStatus, TemplateConfig } from "../types";
+import type { ImportedVersion, ModelStatus } from "../types";
+import { DetailsModal, type DatedModel } from "./details-modal";
+import { ImportModal } from "./import-modal";
+import { ImportedForm } from "./imported-form";
+import { ModelCard } from "./model-card";
+import { ModelForm } from "./model-form";
+import { modelInfo } from "./model-info";
+import { PreviewModal } from "./preview-modal";
+import { field, ghostButton, medium, primaryButton, small, surface } from "./ui";
 
-const CATEGORIES = ["MARIAGE", "ANNIVERSAIRE", "FIANCAILLES", "SOIREE_PRIVEE", "AUTRE"] as const;
+const PER_PAGE = 6;
+type Tab = "library" | "requests" | "creations";
+const NO_FILTER = { search: "", category: "", type: "", status: "" };
 
-export function ModelsScreen({ lang, logout, loggingOut }: { lang: Locale; logout: string; loggingOut: string }) {
-  const texts = templateTexts(lang);
-  const t = texts.admin;
-  const [models, setModels] = useState<ModelRecord[] | null>(null);
+/** Début du trimestre en cours, pour compter les ajouts récents. */
+const quarterStart = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() - (now.getMonth() % 3), 1);
+};
+
+export function ModelsScreen({ lang }: { lang: Locale }) {
+  const t = adminTexts(lang).models;
+  const [models, setModels] = useState<DatedModel[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [editing, setEditing] = useState<ModelRecord | "new" | null>(null);
-  const [preview, setPreview] = useState<TemplateConfig | null>(null);
-  const [removing, setRemoving] = useState<ModelRecord | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("library");
+  const [filters, setFilters] = useState(NO_FILTER);
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<DatedModel | "new" | null>(null);
+  const [importing, setImporting] = useState<DatedModel | "new" | null>(null);
+  const [preview, setPreview] = useState<{ model: DatedModel; version?: ImportedVersion | null } | null>(null);
+  const [details, setDetails] = useState<DatedModel | null>(null);
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
 
   const reload = useCallback(
-    () => fetchAll<ModelRecord>("/modeles-invitations").then((items) => { setModels(items); setFailed(false); }, () => setFailed(true)),
+    () => fetchAll<DatedModel>("/modeles-invitations").then((items) => { setModels(items); setFailed(false); }, () => setFailed(true)),
     [],
   );
   useEffect(() => { void reload(); }, [reload]);
 
-  async function setStatus(model: ModelRecord, statut: ModelStatus) {
+  async function act(action: () => Promise<unknown>, message: string) {
+    setBusy(true);
     try {
-      await apiClient.put(`/modeles-invitations/${model.id}`, { statut });
+      await action();
       await reload();
-      setNotice({ message: t.saved });
-    } catch {
-      setNotice({ message: t.error, error: true });
+      setNotice({ message });
+    } catch (error) {
+      const code = (error as { response?: { status?: number } }).response?.status;
+      setNotice({ message: code === 409 ? t.inUse : t.error, error: true });
     }
+    setBusy(false);
   }
 
-  async function remove(model: ModelRecord) {
-    setRemoving(null);
-    try {
-      await apiClient.delete(`/modeles-invitations/${model.id}`);
-      await reload();
-      setNotice({ message: t.removed });
-    } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      setNotice({ message: status === 409 ? t.inUse : t.error, error: true });
-    }
+  const setStatus = (model: DatedModel, statut: ModelStatus) => act(() => apiClient.put(`/modeles-invitations/${model.id}`, { statut }), t.saved);
+
+  const publishVersion = (model: DatedModel, versionId: number) =>
+    act(() => apiClient.post(`/modeles-invitations/${model.id}/versions/${versionId}/publier`), t.versions.published);
+
+  /** Après l'envoi : la liste est rechargée, puis la nouvelle version s'ouvre en aperçu. */
+  async function imported(modelId: number) {
+    const items = await fetchAll<DatedModel>("/modeles-invitations").catch(() => null);
+    setImporting(null);
+    if (!items) return void reload();
+    setModels(items);
+    setNotice({ message: t.import.done });
+    const model = items.find((item) => item.id === modelId);
+    if (model) setPreview({ model, version: model.derniere_version });
   }
+
+  const filter = (patch: Partial<typeof NO_FILTER>) => { setFilters({ ...filters, ...patch }); setPage(1); };
+  const filtered = (models ?? []).filter((model) => {
+    const info = modelInfo(model, t);
+    return model.nom.toLocaleLowerCase().includes(filters.search.trim().toLocaleLowerCase())
+      && (!filters.category || info.category === filters.category)
+      && (!filters.type || info.type === filters.type)
+      && (!filters.status || model.statut === filters.status);
+  });
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const shown = filtered.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+
+  const total = models?.length ?? 0;
+  const published = models?.filter((m) => m.statut === "ACTIF").length ?? 0;
+  const recent = models?.filter((m) => m.created_at && new Date(m.created_at) >= quarterStart()).length ?? 0;
+  const value = (n: number) => (models ? n : "—");
+
+  const stats: { label: string; value: ReactNode; note: string; icon: LucideIcon; tone?: string }[] = [
+    { label: t.stats.total, value: value(total), note: fill(t.stats.quarter, { n: recent }), icon: SwatchBook },
+    { label: t.stats.published, value: value(published), note: fill(t.stats.share, { n: (total ? (published / total) * 100 : 0).toLocaleString(lang, { maximumFractionDigits: 1 }) }), icon: CircleCheck, tone: "bg-success/15 text-on-success" },
+    { label: t.stats.drafts, value: value(models?.filter((m) => m.statut === "BROUILLON").length ?? 0), note: t.stats.draftsNote, icon: FilePen },
+    { label: t.stats.requests, value: "—", note: t.stats.soon, icon: Hourglass },
+    { label: t.stats.creations, value: "—", note: t.stats.soon, icon: Brush },
+  ];
+  const tabs: { key: Tab; label: string; icon: LucideIcon; count?: number }[] = [
+    { key: "library", label: t.tabs.library, icon: LayoutGrid, count: models?.length },
+    { key: "requests", label: t.tabs.requests, icon: Inbox },
+    { key: "creations", label: t.tabs.creations, icon: PencilRuler },
+  ];
+
+  const select = (label: string, all: string, current: string, options: Record<string, string>, onChange: (v: string) => void) => (
+    <select aria-label={label} value={current} onChange={(e) => onChange(e.target.value)} className={`${field} sm:w-auto!`}>
+      <option value="">{all}</option>
+      {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+  );
+
+  const empty = (title: string, text: string) => (
+    <div className="p-gutter-xl text-center">
+      <SwatchBook size={32} aria-hidden="true" className="mx-auto text-muted-light" />
+      <p className="mt-gutter-sm font-display text-title-lg">{title}</p>
+      <p className="mt-1 font-body text-body-sm text-muted-light">{text}</p>
+    </div>
+  );
 
   return (
-    <div className="flex flex-1 flex-col bg-light-lavender text-on-surface-light">
-      <header className="flex items-center justify-between gap-gutter-md bg-very-dark-purple px-page-margin py-gutter-md text-pure-white">
-        <span className="inline-flex items-center gap-gutter-xs font-display text-headline-md"><Gem size={20} aria-hidden="true" /> VELORA</span>
-        <LogoutButton lang={lang} label={logout} pendingLabel={loggingOut} />
-      </header>
-
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg p-page-margin">
-        <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-          <div>
-            <h1 className="font-display text-headline-lg">{t.title}</h1>
-            <p className="font-body text-body-md text-muted-light">{t.subtitle}</p>
-          </div>
-          <button type="button" onClick={() => setEditing("new")} className={gradientButton}><Plus size={18} aria-hidden="true" /> {t.add}</button>
+    <>
+      <section className="flex flex-col gap-gutter-md xl:flex-row xl:items-center xl:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="font-display text-headline-lg-mobile sm:text-headline-lg">{t.title}</h1>
+          <p className="mt-1 font-body text-body-md text-muted-light">{t.subtitle}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" onClick={() => setTab("requests")} className={`${ghostButton} ${medium} rounded-base!`}><ClipboardList size={16} aria-hidden="true" className="text-primary" /> {t.seeRequests}</button>
+          <button type="button" onClick={() => setEditing("new")} className={`${ghostButton} ${medium} rounded-base!`}><Plus size={16} aria-hidden="true" className="text-primary" /> {t.add}</button>
+          <button type="button" onClick={() => setImporting("new")} className={`${primaryButton} ${medium} rounded-base!`}><FileUp size={16} aria-hidden="true" /> {t.import.button}</button>
+        </div>
+      </section>
 
-        {notice && <Notice {...notice} closeLabel={t.close} onClose={() => setNotice(null)} />}
-        {failed && (
-          <div role="alert" className="flex items-center justify-between gap-gutter-md rounded-base border border-error/40 bg-error/10 p-gutter-md text-error">
-            <span>{t.loadError}</span>
-            <button type="button" onClick={() => void reload()} className={smallButton}>{t.retry}</button>
+      {notice && <Notice {...notice} closeLabel={t.close} onClose={() => setNotice(null)} />}
+      {failed && (
+        <div role="alert" className="flex items-center justify-between gap-gutter-md rounded-base border border-error/40 bg-error/10 p-gutter-md text-error">
+          <span>{t.loadError}</span>
+          <button type="button" onClick={() => void reload()} className={`${ghostButton} ${small}`}>{t.retry}</button>
+        </div>
+      )}
+
+      <section aria-label={t.stats.label} className="grid grid-cols-2 gap-gutter-md md:grid-cols-3 xl:grid-cols-5">
+        {stats.map(({ label, value, note, icon: Icon, tone }) => (
+          <article key={label} className={`${surface} flex flex-col gap-1.5 p-gutter-md`}>
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-label text-label-md text-muted-light">{label}</span>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-base ${tone ?? "bg-surface-lavender text-primary"}`}><Icon size={16} aria-hidden="true" /></span>
+            </div>
+            <p className="font-display text-headline-md tabular-nums">{value}</p>
+            <p className="mt-auto font-body text-body-sm text-muted-light">{note}</p>
+          </article>
+        ))}
+      </section>
+
+      <nav aria-label={t.tabs.label} className={`${surface} flex flex-wrap items-center gap-1.5 p-1.5`}>
+        {tabs.map(({ key, label, icon: Icon, count }) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`inline-flex cursor-pointer items-center gap-gutter-xs rounded-sm px-gutter-md py-gutter-xs font-label text-label-md ${tab === key ? "bg-primary text-pure-white" : "text-muted-light hover:bg-surface-lavender/40"}`}>
+            <Icon size={16} aria-hidden="true" /> {label}
+            {count !== undefined && <span className={`rounded-full px-2 py-0.5 font-mono text-mono-sm ${tab === key ? "bg-pure-white/20" : "bg-surface-lavender text-primary"}`}>{count}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "library" && (
+        <>
+          <section className={`${surface} flex flex-col gap-gutter-sm p-gutter-md xl:flex-row xl:items-center`}>
+            <div className="relative min-w-0 flex-1">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-light" />
+              <input type="search" value={filters.search} onChange={(e) => filter({ search: e.target.value })} placeholder={t.search} aria-label={t.searchLabel} className={`${field} bg-surface-lavender/30! pl-9!`} />
+            </div>
+            <div className="grid grid-cols-2 gap-gutter-xs sm:flex sm:flex-wrap sm:items-center">
+              {select(t.categoryFilter, t.allCategories, filters.category, t.categories, (category) => filter({ category }))}
+              {select(t.typeFilter, t.allTypes, filters.type, t.types, (type) => filter({ type }))}
+              <select aria-label={t.offerFilter} disabled title={t.offersSoon} className={`${field} sm:w-auto!`}><option>{t.allOffers}</option></select>
+              {select(t.statusFilter, t.allStatuses, filters.status, t.status, (status) => filter({ status }))}
+            </div>
+          </section>
+
+          {!models && !failed && <p role="status">{t.loading}</p>}
+          {models && filtered.length === 0 && <div className={surface}>{empty(t.emptyTitle, total ? t.emptyText : t.emptyCatalogue)}</div>}
+
+          <section aria-label={t.catalogue} className="grid grid-cols-1 gap-gutter-lg md:grid-cols-2 xl:grid-cols-3">
+            {shown.map((model) => (
+              <ModelCard
+                key={model.id}
+                model={model}
+                t={t}
+                busy={busy}
+                onDetails={() => setDetails(model)}
+                onPreview={() => { const info = modelInfo(model, t); setPreview({ model, version: info.latest }); }}
+                onEdit={() => setEditing(model)}
+                onStatus={(status) => void setStatus(model, status)}
+                onPublishVersion={(versionId) => void publishVersion(model, versionId)}
+              />
+            ))}
+          </section>
+
+          {filtered.length > 0 && (
+            <div className={`${surface} flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm`}>
+              <p className="font-body text-body-sm text-muted-light">{fill(t.showing, { range: `${(current - 1) * PER_PAGE + 1}–${(current - 1) * PER_PAGE + shown.length}`, total: filtered.length })}</p>
+              <div className="flex flex-wrap items-center gap-1">
+                <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)} className={`${ghostButton} px-2.5 py-1 text-label-sm`}>{t.previous}</button>
+                {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)} className={`${n === current ? primaryButton : ghostButton} px-2.5 py-1 text-label-sm`}>{n}</button>
+                ))}
+                <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)} className={`${ghostButton} px-2.5 py-1 text-label-sm`}>{t.next}</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "requests" && (
+        <section className={`${surface} overflow-hidden`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-outline-light bg-surface-lavender/40 font-label text-label-sm tracking-wider text-muted-light uppercase">
+                  {t.requests.columns.map((column) => <th key={column} className="px-4 py-3 whitespace-nowrap">{column}</th>)}
+                </tr>
+              </thead>
+            </table>
           </div>
-        )}
-        {!models && !failed && <p role="status">{t.loading}</p>}
-        {models?.length === 0 && <p className={`${card} text-center`}>{t.empty}</p>}
+          {empty(t.requests.emptyTitle, t.requests.emptyText)}
+        </section>
+      )}
 
-        <ul className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2 lg:grid-cols-3">
-          {models?.map((model) => {
-            const known = Boolean(model.configuration?.composant && TEMPLATES[model.configuration.composant]);
-            return (
-              <li key={model.id} className="flex flex-col overflow-hidden rounded-lg border border-outline-light bg-pure-white shadow-sm">
-                <Thumbnail config={model.configuration} />
-                <div className="flex flex-1 flex-col gap-gutter-sm p-gutter-md">
-                  <div className="flex items-start justify-between gap-gutter-sm">
-                    <h2 className="font-title text-title-md break-words">{model.nom}</h2>
-                    <Badge tone={model.statut === "ACTIF" ? "solid" : "outline"}>{t.status[model.statut] ?? model.statut}</Badge>
-                  </div>
-                  <p className="font-body text-body-sm text-muted-light">
-                    {known ? TEMPLATES[model.configuration!.composant].label : t.unknown} • {fill(t.used, { n: model.invitations_count ?? 0 })}
-                  </p>
-                  {model.description && <p className="font-body text-body-sm break-words">{model.description}</p>}
-                  <div className="mt-auto flex flex-wrap gap-gutter-xs">
-                    <button type="button" disabled={!known} onClick={() => setPreview(model.configuration)} className={smallButton}><Eye size={14} className="inline" aria-hidden="true" /> {t.preview}</button>
-                    <button type="button" onClick={() => setEditing(model)} className={smallButton}><Pencil size={14} className="inline" aria-hidden="true" /> {t.modify}</button>
-                    {model.statut === "ACTIF" ? (
-                      <button type="button" onClick={() => void setStatus(model, "INACTIF")} className={smallButton}><EyeOff size={14} className="inline" aria-hidden="true" /> {t.unpublish}</button>
-                    ) : model.statut === "ARCHIVE" ? (
-                      <button type="button" onClick={() => void setStatus(model, "BROUILLON")} className={smallButton}><RotateCcw size={14} className="inline" aria-hidden="true" /> {t.restore}</button>
-                    ) : (
-                      <button type="button" disabled={!known} onClick={() => void setStatus(model, "ACTIF")} className={smallButton}><Send size={14} className="inline" aria-hidden="true" /> {t.publish}</button>
-                    )}
-                    {model.statut !== "ARCHIVE" && <button type="button" onClick={() => void setStatus(model, "ARCHIVE")} className={smallButton}><Archive size={14} className="inline" aria-hidden="true" /> {t.archive}</button>}
-                    {!model.invitations_count && <button type="button" onClick={() => setRemoving(model)} className={`${smallButton} text-error`}><Trash2 size={14} className="inline" aria-hidden="true" /> {t.remove}</button>}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </main>
+      {tab === "creations" && <div className={surface}>{empty(t.creations.emptyTitle, t.creations.emptyText)}</div>}
 
-      {editing && (
+      {editing && editing !== "new" && modelInfo(editing, t).imported && (
+        <ImportedForm lang={lang} model={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); setNotice({ message: t.saved }); }} />
+      )}
+      {editing && (editing === "new" || !modelInfo(editing, t).imported) && (
         <ModelForm
           lang={lang}
           model={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onPreview={setPreview}
-          preview={preview}
           onSaved={async () => { setEditing(null); await reload(); setNotice({ message: t.saved }); }}
         />
       )}
-      {preview && !editing && <PreviewDialog config={preview} data={sampleData} lang={lang} closeLabel={t.close} onClose={() => setPreview(null)} />}
-      {removing && (
-        <Modal title={fill(t.removeTitle, { name: removing.nom })} closeLabel={t.close} onClose={() => setRemoving(null)}>
-          <p>{t.removeText}</p>
-          <div className="flex justify-end gap-gutter-sm">
-            <button type="button" onClick={() => setRemoving(null)} className={smallButton}>{t.cancel}</button>
-            <button type="button" onClick={() => void remove(removing)} className="cursor-pointer rounded-full bg-error px-gutter-md py-2.5 font-label text-label-md text-on-error">{t.remove}</button>
-          </div>
-        </Modal>
+      {details && (
+        <DetailsModal
+          lang={lang}
+          model={details}
+          onClose={() => setDetails(null)}
+          onArchive={() => { setDetails(null); void setStatus(details, "ARCHIVE"); }}
+          onRemove={() => { setDetails(null); void act(() => apiClient.delete(`/modeles-invitations/${details.id}`), t.removed); }}
+          onPreviewVersion={(version) => setPreview({ model: details, version })}
+          onPublishVersion={(version) => { setDetails(null); void publishVersion(details, version.id); }}
+          onImportVersion={() => { setDetails(null); setImporting(details); }}
+        />
       )}
-    </div>
-  );
-}
-
-type FormProps = {
-  lang: Locale;
-  model: ModelRecord | null;
-  preview: TemplateConfig | null;
-  onPreview: (config: TemplateConfig | null) => void;
-  onClose: () => void;
-  onSaved: () => Promise<void>;
-};
-
-function ModelForm({ lang, model, preview, onPreview, onClose, onSaved }: FormProps) {
-  const texts = templateTexts(lang);
-  const t = texts.admin;
-  const [name, setName] = useState(model?.nom ?? "");
-  const [description, setDescription] = useState(model?.description ?? "");
-  const [config, setConfig] = useState<TemplateConfig>(() =>
-    model ? resolveConfig(model.configuration) : resolveConfig({ composant: "enveloppe", categorie: "MARIAGE" }));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const template = TEMPLATES[config.composant];
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    const body = { nom: name.trim(), description: description.trim() || null, configuration: config };
-    try {
-      if (model) await apiClient.put(`/modeles-invitations/${model.id}`, body);
-      else await apiClient.post("/modeles-invitations", { ...body, statut: "BROUILLON" });
-      await onSaved();
-    } catch {
-      setError(t.error);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title={model ? t.edit : t.add} closeLabel={t.close} onClose={onClose}>
-      <form onSubmit={save} className="flex flex-col gap-gutter-md">
-        {!model && <p className="font-body text-body-sm text-muted-light">{t.draftNote}</p>}
-        <Field label={t.name}><input required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} className={input} /></Field>
-        <Field label={t.description}><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className={input} /></Field>
-        <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-          <Field label={t.design}>
-            <select value={config.composant} onChange={(e) => setConfig(resolveConfig({ composant: e.target.value, categorie: config.categorie }))} className={input}>
-              {Object.entries(TEMPLATES).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
-            </select>
-          </Field>
-          <Field label={t.category}>
-            <select value={config.categorie} onChange={(e) => setConfig({ ...config, categorie: e.target.value })} className={input}>
-              {CATEGORIES.map((code) => <option key={code} value={code}>{texts.library.categories[code]}</option>)}
-            </select>
-          </Field>
-          {template.settings.map((setting) => {
-            const change = (value: string) => setConfig({ ...config, reglages: { ...config.reglages, [setting.key]: value } });
-            return (
-              <Field key={setting.key} label={t.setting[setting.key as keyof typeof t.setting] ?? setting.key}>
-                {setting.type === "color" ? (
-                  <input type="color" value={config.reglages[setting.key]} onChange={(e) => change(e.target.value)} className="h-11 w-full cursor-pointer rounded-base border border-outline-light" />
-                ) : (
-                  <select value={config.reglages[setting.key]} onChange={(e) => change(e.target.value)} className={input}>
-                    {setting.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                )}
-              </Field>
-            );
-          })}
-        </div>
-        <fieldset className="flex flex-col gap-gutter-xs">
-          <legend className="pb-gutter-xs font-label text-label-md">{t.features}</legend>
-          {template.features.map((feature) => (
-            <label key={feature} className="flex items-center gap-gutter-sm font-body text-body-sm">
-              <input
-                type="checkbox"
-                checked={config.fonctions.includes(feature)}
-                onChange={(e) => setConfig({ ...config, fonctions: e.target.checked ? [...config.fonctions, feature] : config.fonctions.filter((f) => f !== feature) })}
-                className="h-4 w-4 accent-vibrant-purple"
-              />
-              {t.feature[feature as keyof typeof t.feature] ?? feature}
-            </label>
-          ))}
-        </fieldset>
-        {error && <p role="alert" className="font-body text-body-sm text-error">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-gutter-sm">
-          <button type="button" onClick={() => onPreview(config)} className={outlineButton}><Eye size={16} aria-hidden="true" /> {t.preview}</button>
-          <button type="submit" disabled={busy || !name.trim()} className={gradientButton}>{busy ? t.saving : t.save}</button>
-        </div>
-      </form>
-      {preview && <PreviewDialog config={preview} data={sampleData} lang={lang} closeLabel={t.close} onClose={() => onPreview(null)} />}
-    </Modal>
+      {importing && <ImportModal lang={lang} model={importing === "new" ? undefined : importing} onClose={() => setImporting(null)} onImported={imported} />}
+      {preview && <PreviewModal lang={lang} name={preview.model.nom} config={modelInfo(preview.model, t).config} imported={preview.version} onClose={() => setPreview(null)} />}
+    </>
   );
 }

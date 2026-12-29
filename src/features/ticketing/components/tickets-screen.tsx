@@ -17,11 +17,12 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { templateTexts } from "@/i18n/dictionaries/invitation-templates";
 import { buildData } from "@/features/invitation-templates/data";
 import { PreviewDialog } from "@/features/invitation-templates/experience";
+import { ImportedExperience } from "@/features/invitation-templates/imported/imported-experience";
 import { resolveConfig } from "@/features/invitation-templates/registry";
 import { CLASSIC_IMAGES, ClassicCard } from "@/features/invitation-templates/templates/classique/card";
 import { EnvelopeCard } from "@/features/invitation-templates/templates/enveloppe/card";
 import { Thumbnail } from "@/features/invitation-templates/thumbnail";
-import type { ModelRecord } from "@/features/invitation-templates/types";
+import { isImported, type ModelRecord } from "@/features/invitation-templates/types";
 import { downloadTicket } from "../qr";
 import { GenerateDialog } from "./generate-dialog";
 
@@ -50,7 +51,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
   const design = data ? (draft ?? currentDesign(data, locale)) : null;
   const model = data ? (data.models.find((item) => item.id === modelId) ?? currentModel(data)) : undefined;
   const config = resolveConfig(model?.configuration, design?.theme);
-  const theme = model && config.composant === "classique" ? config.reglages.theme : (design?.theme ?? "imperial");
+  const theme = model && !isImported(model.configuration) && config.composant === "classique" ? config.reglages.theme : (design?.theme ?? "imperial");
   // La bibliothèque montre les modèles publiés, et celui déjà utilisé même s'il a été retiré.
   const library = data?.models.filter((item) => item.statut === "ACTIF" || item.id === model?.id) ?? [];
   const published = data?.models.filter((item) => item.statut === "ACTIF").length ?? 0;
@@ -136,8 +137,20 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
     code,
     "VALIDE",
   );
+  // Modèle importé choisi : son rendu vient de l'archive, on montre sa miniature.
+  const imported = model && isImported(model.configuration) ? model.version_publiee : null;
   const ticketCard = (row: GuestRow | null, code: string | null) => design && (
-    config.composant === "enveloppe"
+    imported
+      ? (
+        <div className="w-full max-w-sm overflow-hidden rounded-md border border-outline-light">
+          <Thumbnail config={model!.configuration} imported={imported} />
+          <div className="flex items-center justify-between gap-gutter-sm p-3">
+            <span className="font-title text-title-md break-words">{model!.nom}</span>
+            <button type="button" onClick={() => setTrying(model!)} className={smallButton}>{l.preview}</button>
+          </div>
+        </div>
+      )
+      : config.composant === "enveloppe"
       ? <div className="w-full" style={{ "--ve-accent": config.reglages.accent, "--ve-ink": config.reglages.encre } as CSSProperties}><EnvelopeCard data={{ ...dataFor(row, code ?? "VELORA-APERCU"), ...(code ? {} : { reference: "VLR-XXXXXXXX" }) }} lang={lang} /></div>
       : <ClassicCard data={dataFor(row, code ?? "VELORA-APERCU")} lang={lang} theme={theme} code={code ? undefined : null} />
   );
@@ -187,7 +200,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
               {library.filter((item) => category === "all" || item.configuration?.categorie === category).map((item) => (
                 <div key={item.id} className={`flex flex-col overflow-hidden rounded-md ${model?.id === item.id ? "border-2 border-vibrant-purple bg-surface-lavender/40" : "border border-outline-light"}`}>
                   <button type="button" aria-pressed={model?.id === item.id} onClick={() => setModelId(item.id)} className="cursor-pointer text-left">
-                    <Thumbnail config={item.configuration} />
+                    <Thumbnail config={item.configuration} imported={item.version_publiee} />
                     <span className="flex items-center justify-between gap-gutter-sm p-3">
                       <span className="font-title text-title-md break-words">{item.nom}</span>
                       {model?.id === item.id && <Badge tone="solid">{s.activeBadge}</Badge>}
@@ -321,7 +334,10 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
       )}
       {preview?.ticket && design && (
         <Modal title={s.preview} closeLabel={c.close} onClose={() => setPreview(null)}>
-          <div className="flex justify-center">{ticketCard(preview, preview.ticket.code_unique)}</div>
+          {/* Billet d'un modèle importé : la version figée à sa génération, telle que l'invité la voit. */}
+          {modelId === null && preview.invitation?.modele_version
+            ? <ImportedExperience version={preview.invitation.modele_version} data={dataFor(preview, preview.ticket.code_unique)} ticketType={preview.ticket.type_billet} lang={lang} rsvp={preview.invitation.reponse_rsvp} className="h-[60vh] w-full overflow-hidden rounded-md" />
+            : <div className="flex justify-center">{ticketCard(preview, preview.ticket.code_unique)}</div>}
           <div className="flex flex-wrap justify-center gap-gutter-sm">
             <button type="button" onClick={() => void copyLink(preview)} className={outlineButton}>{l.copy}</button>
             {link(preview) && <a href={link(preview)!} target="_blank" rel="noopener noreferrer" className={outlineButton}>{l.openPage}</a>}
@@ -340,7 +356,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
         </Modal>
       )}
       {data && design && trying && (
-        <PreviewDialog config={trying.configuration} data={dataFor(sample, "VELORA-APERCU")} lang={lang} closeLabel={c.close} onClose={() => setTrying(null)} />
+        <PreviewDialog config={trying.configuration} imported={isImported(trying.configuration) ? trying.version_publiee : null} data={dataFor(sample, "VELORA-APERCU")} lang={lang} closeLabel={c.close} onClose={() => setTrying(null)} />
       )}
     </EventShell>
   );

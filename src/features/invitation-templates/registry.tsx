@@ -10,6 +10,7 @@ export type Setting =
 
 type Template = {
   label: string;
+  type: "INTERACTIVE" | "ANIMEE" | "CLASSIQUE";
   component: ComponentType<TemplateProps>;
   features: string[];
   settings: Setting[];
@@ -20,6 +21,7 @@ type Template = {
 export const TEMPLATES: Record<string, Template> = {
   enveloppe: {
     label: "Enveloppe scellée",
+    type: "INTERACTIVE",
     component: dynamic(() => import("./templates/enveloppe")),
     features: ["rsvp", "calendrier", "lieu"],
     settings: [
@@ -30,6 +32,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   classique: {
     label: "Classique",
+    type: "CLASSIQUE",
     component: dynamic(() => import("./templates/classique")),
     features: ["rsvp", "calendrier", "lieu"],
     settings: [{
