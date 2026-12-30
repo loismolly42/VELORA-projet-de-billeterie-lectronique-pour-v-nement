@@ -3,6 +3,7 @@
 namespace App\Modules\InvitationManagement\Services;
 
 use App\Models\User;
+use App\Modules\Commercial\Services\DroitsEvenementService;
 use App\Modules\EventManagement\Services\EventAccessService;
 use App\Modules\InvitationManagement\Models\Invitation;
 use App\Modules\InvitationManagement\Models\ModeleInvitation;
@@ -12,13 +13,16 @@ use Illuminate\Support\Str;
 
 class InvitationService
 {
-    public function __construct(private readonly EventAccessService $eventAccess) {}
+    public function __construct(
+        private readonly EventAccessService $eventAccess,
+        private readonly DroitsEvenementService $droits,
+    ) {}
 
     public function paginate(User $user, int $perPage): LengthAwarePaginator
     {
         return $this->eventAccess
             ->scopeRelatedEvents(
-                Invitation::query()->with(['evenement', 'modele'])->latest(),
+                Invitation::query()->with(['evenement', 'modele', 'modeleVersion'])->latest(),
                 $user,
             )
             ->paginate($perPage);
@@ -30,6 +34,14 @@ class InvitationService
     public function create(array $attributes): Invitation
     {
         return DB::transaction(function () use ($attributes): Invitation {
+            $evenementId = (int) $attributes['evenement_id'];
+            $this->droits->verrouiller($evenementId);
+            $this->droits->exigerModele($evenementId, isset($attributes['modele_id']) ? (int) $attributes['modele_id'] : null);
+            // Préparer reste libre ; marquer comme envoyée exige une commande payée.
+            if (! empty($attributes['date_envoi'])) {
+                $this->droits->exigerCommandePayee($evenementId);
+            }
+
             $template = isset($attributes['modele_id'])
                 ? ModeleInvitation::query()->findOrFail($attributes['modele_id'])
                 : null;
@@ -39,6 +51,8 @@ class InvitationService
                 'reference' => (string) Str::ulid(),
                 'date_creation' => now(),
                 'configuration_snapshot' => $template?->configuration,
+                // Modèle importé : la version publiée est figée sur l'invitation.
+                ...($template?->version_publiee_id ? ['modele_version_id' => $template->version_publiee_id] : []),
                 'statut' => $attributes['statut'] ?? 'CREEE',
             ]);
             // Jamais fourni par le client : il protège le lien de l'invité.
@@ -53,16 +67,29 @@ class InvitationService
      */
     public function update(Invitation $invitation, array $attributes): Invitation
     {
-        // Changement de modèle : la copie de sa configuration est rafraîchie.
-        if (array_key_exists('modele_id', $attributes) && $attributes['modele_id'] != $invitation->modele_id) {
-            $attributes['configuration_snapshot'] = $attributes['modele_id']
-                ? ModeleInvitation::query()->findOrFail($attributes['modele_id'])->configuration
-                : null;
-        }
+        return $this->droits->surveillerQuota($invitation->evenement_id, function () use ($invitation, $attributes): Invitation {
+            $invitation->refresh();
 
-        $invitation->update($attributes);
+            if (array_key_exists('modele_id', $attributes) && $attributes['modele_id'] != $invitation->modele_id) {
+                $this->droits->exigerModele($invitation->evenement_id, $attributes['modele_id'] ? (int) $attributes['modele_id'] : null);
+            }
+            if (! empty($attributes['date_envoi'])) {
+                $this->droits->exigerCommandePayee($invitation->evenement_id);
+            }
 
-        return $invitation->refresh();
+            // Changement de modèle : la copie de sa configuration est rafraîchie.
+            if (array_key_exists('modele_id', $attributes) && $attributes['modele_id'] != $invitation->modele_id) {
+                $template = $attributes['modele_id']
+                    ? ModeleInvitation::query()->findOrFail($attributes['modele_id'])
+                    : null;
+                $attributes['configuration_snapshot'] = $template?->configuration;
+                $attributes['modele_version_id'] = $template?->version_publiee_id;
+            }
+
+            $invitation->update($attributes);
+
+            return $invitation->refresh();
+        });
     }
 
     public function delete(Invitation $invitation): void

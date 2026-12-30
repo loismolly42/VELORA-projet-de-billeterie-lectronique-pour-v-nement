@@ -47,7 +47,8 @@ class StoreCommandeRequest extends FormRequest
             'nb_agents_autorises' => ['sometimes', 'required', 'integer', 'min:0'],
             'montant' => ['required', 'numeric', 'min:0'],
             'devise' => ['sometimes', 'required', 'string', 'size:3'],
-            'statut' => ['sometimes', 'required', 'string', 'max:255'],
+            // PAYEE n'est posé que par PaiementService.
+            'statut' => ['sometimes', 'required', Rule::in(Commande::STATUTS_MANUELS)],
             'date_commande' => ['required', 'date'],
         ];
     }

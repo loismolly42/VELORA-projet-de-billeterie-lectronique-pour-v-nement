@@ -16,6 +16,7 @@ class Invitation extends Model
         'reference',
         'evenement_id',
         'modele_id',
+        'modele_version_id',
         'type_invitation',
         'canal_envoi',
         'date_creation',
@@ -46,6 +47,11 @@ class Invitation extends Model
     public function modele(): BelongsTo
     {
         return $this->belongsTo(ModeleInvitation::class, 'modele_id');
+    }
+
+    public function modeleVersion(): BelongsTo
+    {
+        return $this->belongsTo(ModeleVersion::class, 'modele_version_id');
     }
 
     public function billets(): HasMany

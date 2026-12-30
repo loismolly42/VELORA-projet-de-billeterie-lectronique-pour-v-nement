@@ -4,6 +4,7 @@ namespace App\Modules\AgentServices\Services;
 
 use App\Models\User;
 use App\Modules\AgentServices\Models\AffectationAgent;
+use App\Modules\Commercial\Services\DroitsEvenementService;
 use App\Modules\EventManagement\Models\Evenement;
 use App\Modules\EventManagement\Services\EventAccessService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -13,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 class AffectationAgentService
 {
     public function __construct(
-        private readonly EventAccessService $eventAccess
+        private readonly EventAccessService $eventAccess,
+        private readonly DroitsEvenementService $droits,
     ) {}
 
     public function paginate(User $user, int $perPage): LengthAwarePaginator
@@ -75,6 +77,8 @@ class AffectationAgentService
                 $evenement->id
             );
 
+            $this->droits->exigerPlaceAgent($evenement->id);
+
             return AffectationAgent::query()->create([
                 'utilisateur_id' => $attributes['utilisateur_id'],
                 'evenement_id' => $evenement->id,
@@ -112,6 +116,8 @@ class AffectationAgentService
                 $evenement->id
             );
 
+            $this->droits->exigerPlaceAgent($evenement->id);
+
             return AffectationAgent::query()->create([
                 'utilisateur_id' => $attributes['utilisateur_id'],
                 'evenement_id' => $evenement->id,
@@ -141,19 +147,22 @@ class AffectationAgentService
         }
 
         return DB::transaction(function () use ($admin, $affectation) {
-            $affectation = AffectationAgent::query()
-                ->lockForUpdate()
-                ->findOrFail($affectation->id);
-
             $evenement = Evenement::query()
                 ->lockForUpdate()
                 ->findOrFail($affectation->evenement_id);
+
+            $affectation = AffectationAgent::query()
+                ->lockForUpdate()
+                ->findOrFail($affectation->id);
 
             if ($affectation->statut !== 'EN_ATTENTE') {
                 throw ValidationException::withMessages([
                     'affectation' => 'Cette demande a déjà été traitée.',
                 ]);
             }
+
+            // La demande en cours ne compte pas contre elle-même.
+            $this->droits->exigerPlaceAgent($evenement->id, ['ACTIF']);
 
             $this->ensureAssignableUser($affectation->utilisateur_id);
 
@@ -230,7 +239,7 @@ class AffectationAgentService
             abort(403);
         }
 
-        return DB::transaction(function () use ($admin, $affectation) {
+        return DB::transaction(function () use ($affectation) {
             $affectation = AffectationAgent::query()
                 ->lockForUpdate()
                 ->findOrFail($affectation->id);

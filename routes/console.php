@@ -32,7 +32,7 @@ Artisan::command('velora:admin {email} {--password=}', function (string $email) 
         : "Rôle administrateur ajouté au compte existant {$email} (mot de passe inchangé).");
 })->purpose('Crée un compte administrateur VELORA');
 
-// VELORA : les trois thèmes historiques deviennent des modèles de la bibliothèque.
+// VELORA : installe et publie les modèles livrés avec le site (sans doublon si relancée).
 Artisan::command('velora:modeles', function () {
     foreach ([
         ['Impérial Violet', 'imperial', 'MARIAGE'],
@@ -51,5 +51,16 @@ Artisan::command('velora:modeles', function () {
         );
     }
 
-    $this->info('Modèles classiques installés.');
-})->purpose('Installe les modèles classiques VELORA');
+    \App\Modules\InvitationManagement\Models\ModeleInvitation::query()->firstOrCreate(
+        ['nom' => 'Enveloppe dorée'],
+        ['statut' => 'ACTIF', 'configuration' => [
+            'composant' => 'enveloppe',
+            'version' => 1,
+            'categorie' => 'MARIAGE',
+            'reglages' => ['accent' => '#b8924a', 'encre' => '#241a28', 'fond' => '#f3eadc'],
+            'fonctions' => ['rsvp', 'calendrier', 'lieu'],
+        ]],
+    );
+
+    $this->info('Modèles VELORA installés et publiés.');
+})->purpose('Installe et publie les modèles VELORA');

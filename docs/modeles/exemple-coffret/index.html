@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coffret Violet</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="confettis" aria-hidden="true"></canvas>
+
+  <main>
+    <section id="scene">
+      <p class="pour">Une surprise pour <strong data-champ="invite.nom"></strong></p>
+      <button id="ouvrir" type="button" aria-label="Ouvrir le coffret">
+        <span class="coffret">
+          <span class="couvercle"><span class="noeud"></span></span>
+          <span class="boite"></span>
+          <span class="ruban"></span>
+        </span>
+        <span class="indice">Touchez le coffret pour l'ouvrir</span>
+      </button>
+    </section>
+
+    <article id="carte" hidden>
+      <img class="ornement" src="assets/ornement.svg" alt="">
+      <p class="message" data-champ="evenement.message"></p>
+      <h1 data-champ="evenement.celebres"></h1>
+      <p class="titre" data-champ="evenement.titre"></p>
+
+      <dl>
+        <div><dt>Date</dt><dd data-champ="evenement.date"></dd></div>
+        <div><dt>Heure</dt><dd data-champ="evenement.heure"></dd></div>
+        <div class="large"><dt>Lieu</dt><dd data-champ="evenement.lieu"></dd></div>
+      </dl>
+
+      <div class="billet">
+        <p>
+          <span data-champ="invite.typeBillet"></span>
+          <strong data-champ="invite.nom"></strong>
+          <code data-champ="billet.reference"></code>
+        </p>
+        <button id="qr" type="button" aria-label="Agrandir le QR code"><img alt="QR code du billet"></button>
+      </div>
+
+      <div id="rsvp" data-fonction="rsvp">
+        <button type="button" data-reponse="CONFIRME">Je serai présent</button>
+        <button type="button" data-reponse="DECLINE">Je ne pourrai pas venir</button>
+        <p id="etat" role="status"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="calendrier" data-fonction="calendrier">Ajouter au calendrier</button>
+        <button type="button" id="lieu" data-fonction="lieu">Voir le lieu</button>
+      </div>
+      <button type="button" id="refermer">Refermer le coffret</button>
+    </article>
+  </main>
+
+  <script src="velora.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

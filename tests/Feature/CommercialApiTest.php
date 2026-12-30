@@ -10,15 +10,19 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\AccordeDesDroits;
 use Tests\TestCase;
 
 class CommercialApiTest extends TestCase
 {
+    use AccordeDesDroits;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->createCommercialSchema();
+        $this->preparerTablesDroits();
     }
 
     public function test_organizer_orders_an_active_pack_for_an_owned_event(): void
@@ -130,9 +134,11 @@ class CommercialApiTest extends TestCase
             'date_commande' => '2026-12-14 12:00:00',
         ])->assertCreated()->json('data');
 
+        // Le statut PAYEE ne s'écrit plus à la main (voir PaiementService).
         $this->patchJson('/api/v1/commandes/'.$order['id'], [
             'statut' => 'PAYEE',
-        ])->assertOk()->assertJsonPath('data.statut', 'PAYEE');
+        ])->assertUnprocessable()->assertJsonValidationErrors('statut');
+        DB::table('commandes')->where('id', $order['id'])->update(['statut' => 'PAYEE']);
 
         DB::table('paiements')->insert(['commande_id' => $order['id']]);
         $this->deleteJson('/api/v1/commandes/'.$order['id'])->assertConflict();

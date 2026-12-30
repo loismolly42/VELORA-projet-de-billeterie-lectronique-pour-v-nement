@@ -36,7 +36,7 @@ class InvitationController extends Controller
         Gate::authorize('create', [Invitation::class, $event]);
         $invitation = $invitations->create($attributes);
 
-        return (new InvitationResource($invitation->load(['evenement', 'modele'])))
+        return (new InvitationResource($invitation->load(['evenement', 'modele', 'modeleVersion'])))
             ->response()
             ->setStatusCode(201);
     }
@@ -45,7 +45,7 @@ class InvitationController extends Controller
     {
         Gate::authorize('view', $invitation);
 
-        return new InvitationResource($invitation->load(['evenement', 'modele']));
+        return new InvitationResource($invitation->load(['evenement', 'modele', 'modeleVersion']));
     }
 
     public function update(
@@ -55,7 +55,7 @@ class InvitationController extends Controller
     ): InvitationResource {
         $invitation = $invitations->update($invitation, $request->validated());
 
-        return new InvitationResource($invitation->load(['evenement', 'modele']));
+        return new InvitationResource($invitation->load(['evenement', 'modele', 'modeleVersion']));
     }
 
     public function destroy(Invitation $invitation, InvitationService $invitations): Response

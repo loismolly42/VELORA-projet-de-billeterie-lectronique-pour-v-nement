@@ -10,6 +10,8 @@ class HistoriqueAction extends Model
 {
     protected $table = 'historique_actions';
 
+    public const UPDATED_AT = null;
+
     protected $guarded = ['*'];
 
     protected function casts(): array

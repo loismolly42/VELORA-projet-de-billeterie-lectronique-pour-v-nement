@@ -10,15 +10,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\AccordeDesDroits;
 use Tests\TestCase;
 
 class TicketingApiTest extends TestCase
 {
+    use AccordeDesDroits;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->createTicketingSchema();
+        $this->preparerTablesDroits();
     }
 
     public function test_organizer_creates_tickets_only_for_owned_events_and_admin_manages_them(): void
@@ -157,7 +161,7 @@ class TicketingApiTest extends TestCase
             'utilisateur_responsable_id' => $owner->id,
         ]);
 
-        return DB::table('evenements')->insertGetId([
+        $id = DB::table('evenements')->insertGetId([
             'nom' => 'Event '.$owner->id.'-'.Str::random(5),
             'type_evenement' => 'CONCERT',
             'date_debut' => '2027-01-10 18:00:00',
@@ -167,6 +171,10 @@ class TicketingApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->accorderDroits($id);
+
+        return $id;
     }
 
     private function createInvitation(int $eventId): int
@@ -266,9 +274,9 @@ class TicketingApiTest extends TestCase
             $table->foreignId('evenement_id');
             $table->dateTime('date_affectation');
             $table->dateTime('date_fin')->nullable();
-$table->dateTime('date_decision')->nullable();
-$table->text('motif_refus')->nullable();
-$table->dateTime('date_revocation')->nullable();
+            $table->dateTime('date_decision')->nullable();
+            $table->text('motif_refus')->nullable();
+            $table->dateTime('date_revocation')->nullable();
             $table->string('statut')->default('EN_ATTENTE');
             $table->timestamps();
             $table->unique(['agent_id', 'evenement_id']);
@@ -300,6 +308,7 @@ $table->dateTime('date_revocation')->nullable();
             $table->string('jeton_acces', 64)->nullable()->unique();
             $table->string('reponse_rsvp')->nullable();
             $table->dateTime('date_reponse')->nullable();
+            $table->foreignId('modele_version_id')->nullable();
             $table->timestamps();
         });
 
@@ -329,4 +338,3 @@ $table->dateTime('date_revocation')->nullable();
         });
     }
 }
-

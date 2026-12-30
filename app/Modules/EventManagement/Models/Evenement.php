@@ -10,6 +10,14 @@ class Evenement extends Model
 {
     protected $table = 'evenements';
 
+    /** Le statut est un texte libre : les deux orthographes existent. */
+    public const STATUTS_ANNULES = ['ANNULEE', 'ANNULE'];
+
+    public static function statutAnnule(?string $statut): bool
+    {
+        return in_array(mb_strtoupper(trim((string) $statut)), self::STATUTS_ANNULES, true);
+    }
+
     protected $fillable = [
         'nom',
         'description',

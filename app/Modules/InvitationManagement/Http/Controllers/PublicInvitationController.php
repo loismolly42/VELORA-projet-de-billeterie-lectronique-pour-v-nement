@@ -35,7 +35,7 @@ class PublicInvitationController extends Controller
     {
         // Sans billet, il n'y a rien à montrer à l'invité.
         return Invitation::query()
-            ->with(['evenement', 'billets' => fn ($query) => $query->with('invite')->latest('id')])
+            ->with(['evenement', 'modeleVersion', 'billets' => fn ($query) => $query->with('invite')->latest('id')])
             ->whereHas('billets')
             ->where('jeton_acces', $jeton)
             ->firstOrFail();

@@ -37,6 +37,8 @@ class PublicInvitationResource extends JsonResource
             ],
             'personnalisation' => $this->personnalisation,
             'configuration' => $this->configuration_snapshot,
+            // Modèle importé : la version figée à la génération, pas la dernière publiée.
+            'modele_importe' => $this->modeleVersion?->acces(),
             'reponse_rsvp' => $this->reponse_rsvp,
         ];
     }

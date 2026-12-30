@@ -9,15 +9,19 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\AccordeDesDroits;
 use Tests\TestCase;
 
 class InvitationManagementApiTest extends TestCase
 {
+    use AccordeDesDroits;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->createInvitationSchema();
+        $this->preparerTablesDroits();
     }
 
     public function test_admin_manages_templates_and_organizer_issues_snapshot_invitations(): void
@@ -129,7 +133,7 @@ class InvitationManagementApiTest extends TestCase
             'utilisateur_responsable_id' => $owner->id,
         ]);
 
-        return DB::table('evenements')->insertGetId([
+        $id = DB::table('evenements')->insertGetId([
             'nom' => 'Event '.$owner->id,
             'type_evenement' => 'CONCERT',
             'date_debut' => '2027-01-10 18:00:00',
@@ -139,6 +143,10 @@ class InvitationManagementApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->accorderDroits($id);
+
+        return $id;
     }
 
     private function createInvitationSchema(): void
@@ -206,21 +214,21 @@ class InvitationManagementApiTest extends TestCase
         });
 
         Schema::create('affectations_agents', function (Blueprint $table): void {
-    $table->id();
-    $table->foreignId('agent_id')->nullable();
-    $table->foreignId('utilisateur_id')->nullable();
-    $table->foreignId('demandeur_id')->nullable();
-    $table->foreignId('validateur_id')->nullable();
-    $table->foreignId('evenement_id');
-    $table->dateTime('date_affectation');
-    $table->dateTime('date_fin')->nullable();
-    $table->dateTime('date_decision')->nullable();
-    $table->text('motif_refus')->nullable();
-    $table->dateTime('date_revocation')->nullable();
-    $table->string('statut')->default('EN_ATTENTE');
-    $table->timestamps();
-    $table->unique(['agent_id', 'evenement_id']);
-});
+            $table->id();
+            $table->foreignId('agent_id')->nullable();
+            $table->foreignId('utilisateur_id')->nullable();
+            $table->foreignId('demandeur_id')->nullable();
+            $table->foreignId('validateur_id')->nullable();
+            $table->foreignId('evenement_id');
+            $table->dateTime('date_affectation');
+            $table->dateTime('date_fin')->nullable();
+            $table->dateTime('date_decision')->nullable();
+            $table->text('motif_refus')->nullable();
+            $table->dateTime('date_revocation')->nullable();
+            $table->string('statut')->default('EN_ATTENTE');
+            $table->timestamps();
+            $table->unique(['agent_id', 'evenement_id']);
+        });
 
         Schema::create('modeles_invitations', function (Blueprint $table): void {
             $table->id();
@@ -229,6 +237,7 @@ class InvitationManagementApiTest extends TestCase
             $table->string('fichier_fond')->nullable();
             $table->json('configuration')->nullable();
             $table->string('statut')->default('ACTIF');
+            $table->foreignId('version_publiee_id')->nullable();
             $table->timestamps();
         });
 
@@ -247,6 +256,7 @@ class InvitationManagementApiTest extends TestCase
             $table->string('jeton_acces', 64)->nullable()->unique();
             $table->string('reponse_rsvp')->nullable();
             $table->dateTime('date_reponse')->nullable();
+            $table->foreignId('modele_version_id')->nullable();
             $table->timestamps();
         });
 
@@ -254,7 +264,8 @@ class InvitationManagementApiTest extends TestCase
             $table->id();
             $table->foreignId('invitation_id');
             $table->foreignId('invite_id')->nullable();
+            $table->string('type_billet')->default('STANDARD');
+            $table->string('statut')->default('VALIDE');
         });
     }
 }
-

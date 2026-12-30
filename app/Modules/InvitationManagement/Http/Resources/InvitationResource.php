@@ -30,6 +30,7 @@ class InvitationResource extends JsonResource
                 $request->user()?->hasRole('ORGANISATEUR') || $request->user()?->hasRole('ADMIN'),
                 fn () => $this->jeton_acces,
             ),
+            'modele_version' => $this->whenLoaded('modeleVersion', fn () => $this->modeleVersion?->acces()),
             'reponse_rsvp' => $this->reponse_rsvp,
             'date_reponse' => $this->date_reponse,
             'evenement' => new EvenementResource($this->whenLoaded('evenement')),

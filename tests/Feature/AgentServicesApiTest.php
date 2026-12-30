@@ -10,15 +10,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\AccordeDesDroits;
 use Tests\TestCase;
 
 class AgentServicesApiTest extends TestCase
 {
+    use AccordeDesDroits;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->createAgentServicesSchema();
+        $this->preparerTablesDroits();
     }
 
     public function test_admin_manages_agent_profiles_and_agent_can_update_only_own_information(): void
@@ -347,7 +351,7 @@ class AgentServicesApiTest extends TestCase
             'utilisateur_responsable_id' => $owner->id,
         ]);
 
-        return DB::table('evenements')->insertGetId([
+        $id = DB::table('evenements')->insertGetId([
             'nom' => 'Event '.$owner->id.'-'.Str::random(5),
             'type_evenement' => 'CONCERT',
             'date_debut' => '2027-01-10 18:00:00',
@@ -357,6 +361,10 @@ class AgentServicesApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->accorderDroits($id);
+
+        return $id;
     }
 
     private function createAgent(User $user): int
@@ -508,6 +516,7 @@ class AgentServicesApiTest extends TestCase
             $table->string('jeton_acces', 64)->nullable()->unique();
             $table->string('reponse_rsvp')->nullable();
             $table->dateTime('date_reponse')->nullable();
+            $table->foreignId('modele_version_id')->nullable();
             $table->timestamps();
         });
 

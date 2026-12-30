@@ -3,6 +3,7 @@
 namespace App\Modules\InvitationManagement\Http\Requests;
 
 use App\Models\User;
+use App\Modules\Commercial\Rules\PlacesValides;
 use App\Modules\InvitationManagement\Models\Invitation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ class StoreInvitationRequest extends FormRequest
                 'string',
                 'max:255',
             ],
-            'personnalisation' => ['sometimes', 'nullable', 'array'],
+            'personnalisation' => ['sometimes', 'nullable', 'array', new PlacesValides],
         ];
     }
 }

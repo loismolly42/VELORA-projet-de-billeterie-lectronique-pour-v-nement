@@ -3,7 +3,10 @@
 namespace App\Modules\Ticketing\Services;
 
 use App\Models\User;
+use App\Modules\Commercial\Services\DroitsEvenementService;
+use App\Modules\EventManagement\Models\Evenement;
 use App\Modules\EventManagement\Services\EventAccessService;
+use App\Modules\InvitationManagement\Models\Invitation;
 use App\Modules\Ticketing\Models\Billet;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -12,7 +15,10 @@ use Illuminate\Support\Str;
 
 class BilletService
 {
-    public function __construct(private readonly EventAccessService $eventAccess) {}
+    public function __construct(
+        private readonly EventAccessService $eventAccess,
+        private readonly DroitsEvenementService $droits,
+    ) {}
 
     public function paginate(User $user, int $perPage): LengthAwarePaginator
     {
@@ -30,12 +36,19 @@ class BilletService
      */
     public function create(array $attributes): Billet
     {
-        return Billet::query()->create([
-            ...$attributes,
-            'code_unique' => (string) Str::uuid(),
-            'statut' => 'VALIDE',
-            'date_generation' => now(),
-        ])->refresh()->load('invitation');
+        $invitation = Invitation::query()->findOrFail($attributes['invitation_id']);
+
+        return $this->droits->surveillerQuota($invitation->evenement_id, function () use ($invitation, $attributes): Billet {
+            $this->droits->exigerCommandePayee($invitation->evenement_id);
+            $this->droits->exigerModele($invitation->evenement_id, $invitation->refresh()->modele_id);
+
+            return Billet::query()->create([
+                ...$attributes,
+                'code_unique' => (string) Str::uuid(),
+                'statut' => 'VALIDE',
+                'date_generation' => now(),
+            ])->refresh()->load('invitation');
+        });
     }
 
     /**
@@ -43,9 +56,12 @@ class BilletService
      */
     public function update(Billet $billet, array $attributes): Billet
     {
-        $billet->update($attributes);
+        // Réactiver un billet annulé ou changer son type consomme des places.
+        return $this->droits->surveillerQuota($billet->invitation->evenement_id, function () use ($billet, $attributes): Billet {
+            $billet->update($attributes);
 
-        return $billet->refresh();
+            return $billet->refresh();
+        });
     }
 
     public function delete(Billet $billet): void
@@ -59,7 +75,15 @@ class BilletService
      */
     public function scan(Billet $billet, User $user, array $metadata): array
     {
-        return DB::transaction(function () use ($billet, $user, $metadata): array {
+        $evenementId = $billet->invitation->evenement_id;
+
+        return DB::transaction(function () use ($billet, $user, $metadata, $evenementId): array {
+            // Verrou partagé sur l'événement, avant le billet (même ordre que les
+            // quotas) : une annulation ne peut pas s'intercaler pendant le scan.
+            $annule = Evenement::statutAnnule(
+                Evenement::query()->whereKey($evenementId)->sharedLock()->value('statut'),
+            );
+
             $billet = Billet::query()
                 ->with('invitation')
                 ->lockForUpdate()
@@ -68,7 +92,10 @@ class BilletService
             $scannedAt = now();
             $result = 'INVALIDE';
 
-            if ($billet->statut === 'VALIDE') {
+            if ($annule) {
+                // Refus journalisé ; le billet reste intact si l'événement est rétabli.
+                $result = 'INVALIDE';
+            } elseif ($billet->statut === 'VALIDE') {
                 if ($billet->date_expiration?->isPast()) {
                     $billet->statut = 'EXPIRE';
                     $result = 'EXPIRE';

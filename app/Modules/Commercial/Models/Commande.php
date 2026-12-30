@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Commande extends Model
 {
+    /** Statuts qu'un administrateur peut écrire lui-même. */
+    public const STATUTS_MANUELS = ['EN_ATTENTE', 'ANNULEE', 'REFUSEE'];
+
     protected $table = 'commandes';
 
     protected $fillable = [

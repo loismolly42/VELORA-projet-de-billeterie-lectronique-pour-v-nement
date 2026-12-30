@@ -6,6 +6,7 @@ use App\Modules\AgentServices\Http\Controllers\AgentController;
 use App\Modules\AgentServices\Http\Controllers\DemandeAgentController;
 use App\Modules\AgentServices\Http\Controllers\JournalScanController;
 use App\Modules\Commercial\Http\Controllers\CommandeController;
+use App\Modules\Commercial\Http\Controllers\DroitsEvenementController;
 use App\Modules\Commercial\Http\Controllers\PackController;
 use App\Modules\EventManagement\Http\Controllers\EvenementController;
 use App\Modules\GuestManagement\Http\Controllers\InviteController;
@@ -14,8 +15,10 @@ use App\Modules\Identity\Http\Controllers\PermissionController;
 use App\Modules\Identity\Http\Controllers\RoleController;
 use App\Modules\Identity\Http\Controllers\UserController;
 use App\Modules\Identity\Http\Resources\UserResource;
+use App\Modules\InvitationManagement\Http\Controllers\FichierModeleController;
 use App\Modules\InvitationManagement\Http\Controllers\InvitationController;
 use App\Modules\InvitationManagement\Http\Controllers\ModeleInvitationController;
+use App\Modules\InvitationManagement\Http\Controllers\ModeleVersionController;
 use App\Modules\InvitationManagement\Http\Controllers\PublicInvitationController;
 use App\Modules\Organization\Http\Controllers\OrganisationController;
 use App\Modules\Payments\Http\Controllers\PaiementController;
@@ -38,6 +41,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/reponse', [PublicInvitationController::class, 'repondre']);
     });
 
+    // Fichiers des modèles importés, chargés par un cadre isolé.
+    Route::get('/public/modeles/{cle}/{chemin}', FichierModeleController::class)
+        ->where(['cle' => '[A-Za-z0-9]{40}', 'chemin' => '.+']);
+
     Route::middleware('auth:sanctum')->group(function () {
 
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -53,11 +60,22 @@ Route::prefix('v1')->group(function () {
         // Commercial
         Route::apiResource('/packs', PackController::class);
         Route::apiResource('/commandes', CommandeController::class);
+        // Validation manuelle d'un paiement (administrateur).
+        Route::post('/commandes/{commande}/valider-paiement', [PaiementController::class, 'valider']);
+        // Ce que la commande payée autorise pour un événement.
+        Route::get('/evenements/{evenement}/droits', DroitsEvenementController::class);
 
         // Gestion des invités
         Route::apiResource('/invites', InviteController::class);
 
         // Modèles et invitations
+        // Modèles importés par archive ZIP (administrateur).
+        Route::post('/modeles-invitations/import', [ModeleVersionController::class, 'importer']);
+        Route::scopeBindings()->prefix('modeles-invitations/{modele_invitation}/versions')->group(function () {
+            Route::get('/', [ModeleVersionController::class, 'index']);
+            Route::post('/', [ModeleVersionController::class, 'store']);
+            Route::post('/{version}/publier', [ModeleVersionController::class, 'publier']);
+        });
         Route::apiResource('/modeles-invitations', ModeleInvitationController::class)
             ->parameters(['modeles-invitations' => 'modele_invitation']);
 

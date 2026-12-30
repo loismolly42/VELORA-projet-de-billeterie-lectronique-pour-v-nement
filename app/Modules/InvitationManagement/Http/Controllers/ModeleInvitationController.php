@@ -37,7 +37,9 @@ class ModeleInvitationController extends Controller
     {
         Gate::authorize('view', $modeleInvitation);
 
-        return new ModeleInvitationResource($modeleInvitation);
+        return new ModeleInvitationResource($modeleInvitation->load(
+            request()->user()->hasRole('ADMIN') ? ['versionPubliee', 'derniereVersion'] : ['versionPubliee'],
+        ));
     }
 
     public function update(

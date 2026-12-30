@@ -26,7 +26,7 @@ class UserController extends Controller
     /**
      * Afficher un utilisateur.
      */
-    public function show(User $user): JsonResponse
+    public function show(User $user): UserResource
     {
         return new UserResource($user->load('roles.permissions'));
     }

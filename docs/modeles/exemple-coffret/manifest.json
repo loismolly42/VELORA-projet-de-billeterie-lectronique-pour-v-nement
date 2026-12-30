@@ -1,0 +1,10 @@
+{
+  "velora": 1,
+  "nom": "Coffret Violet (exemple)",
+  "description": "Un coffret cadeau qui s'ouvre et libère l'invitation.",
+  "categorie": "MARIAGE",
+  "type": "INTERACTIVE",
+  "entree": "index.html",
+  "miniature": "miniature.png",
+  "fonctions": ["rsvp", "calendrier", "lieu"]
+}

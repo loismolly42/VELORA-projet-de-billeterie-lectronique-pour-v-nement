@@ -34,6 +34,10 @@ class PackService
     public function delete(Pack $pack): void
     {
         DB::transaction(function () use ($pack): void {
+            if (DB::table('modele_pack')->where('pack_id', $pack->id)->exists()) {
+                abort(409, 'Impossible de supprimer un pack qui réserve des modèles.');
+            }
+
             if (DB::table('commandes')->where('pack_id', $pack->id)->exists()) {
                 abort(409, 'Impossible de supprimer un pack utilisé dans une commande.');
             }
