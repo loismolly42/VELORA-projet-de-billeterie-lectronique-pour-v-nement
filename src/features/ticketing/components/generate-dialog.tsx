@@ -6,8 +6,9 @@ import { gradientButton } from "@/components/organizer/shell-frame";
 import { issueTicket } from "@/features/event-management/api";
 import { fill, Field, input, Modal, smallButton } from "@/features/event-management/components/ui";
 import { DEFAULT_PLACES, TICKET_TYPES } from "@/features/event-management/tickets";
-import type { Guest, TicketDesign } from "@/features/event-management/types";
+import type { Guest, Rights, TicketDesign } from "@/features/event-management/types";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { parseApiError } from "@/lib/api/errors";
 
 type Props = {
   t: Dictionary["organizer"];
@@ -16,30 +17,36 @@ type Props = {
   guests: Guest[];
   design: TicketDesign;
   model?: { id: number; nom: string };
+  rights: Rights;
   onClose: () => void;
   onDone: (message: string, failed: number) => void;
 };
 
-export function GenerateDialog({ t, eventId, guests, design, model, onClose, onDone }: Props) {
+export function GenerateDialog({ t, eventId, guests, design, model, rights, onClose, onDone }: Props) {
   const m = t.screens.tickets.modal;
   const c = t.screens.common;
   const [type, setType] = useState<string>("STANDARD");
   const [done, setDone] = useState<number | null>(null);
   const busy = done !== null;
+  const need = guests.length * (DEFAULT_PLACES[type] ?? 1);
+  const short = need > rights.personnes_restantes;
 
   async function run() {
     let failed = 0;
+    let refusal: string | undefined;
     setDone(0);
     // Un par un : en cas de coupure, les billets déjà créés restent cohérents.
     for (const [index, guest] of guests.entries()) {
       try {
         await issueTicket(eventId, guest.id, type, { ...design, places: DEFAULT_PLACES[type] }, model?.id);
-      } catch {
+      } catch (cause) {
         failed += 1;
+        refusal = Object.values(parseApiError(cause).fieldErrors)[0]?.[0];
       }
       setDone(index + 1);
     }
-    onDone(fill(failed ? m.partial : m.done, { n: guests.length - failed, failed }), failed);
+    const summary = fill(failed ? m.partial : m.done, { n: guests.length - failed, failed });
+    onDone(refusal ? `${summary} ${refusal}` : summary, failed);
   }
 
   return (
@@ -57,9 +64,14 @@ export function GenerateDialog({ t, eventId, guests, design, model, onClose, onD
               {TICKET_TYPES.map((code) => <option key={code} value={code}>{c.types[code]}</option>)}
             </select>
           </Field>
+          {short && (
+            <p role="alert" className="rounded-base border border-error/40 bg-error/10 px-gutter-md py-2 font-body text-body-sm text-error">
+              {fill(t.screens.rights.needs, { need, left: rights.personnes_restantes })}
+            </p>
+          )}
           <div className="flex items-center justify-end gap-gutter-sm">
             <button type="button" onClick={onClose} disabled={busy} className={smallButton}>{c.cancel}</button>
-            <button type="button" onClick={() => void run()} disabled={busy} className={gradientButton}>
+            <button type="button" onClick={() => void run()} disabled={busy || short} className={`${gradientButton} disabled:cursor-not-allowed disabled:opacity-60`}>
               {busy ? fill(m.progress, { done: done ?? 0, total: guests.length }) : m.confirm}
             </button>
           </div>

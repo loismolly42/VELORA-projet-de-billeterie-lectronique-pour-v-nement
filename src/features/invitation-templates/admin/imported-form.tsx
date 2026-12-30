@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { adminTexts } from "@/i18n/dictionaries/admin";
 import { apiClient } from "@/lib/api/client";
 import type { ModelRecord } from "../types";
+import { PackPicker } from "./pack-picker";
 import { AdminModal, field, ghostButton, medium, primaryButton } from "./ui";
 
 const CATEGORIES = ["MARIAGE", "ANNIVERSAIRE", "FIANCAILLES", "SOIREE_PRIVEE", "AUTRE"] as const;
@@ -17,6 +18,7 @@ export function ImportedForm({ lang, model, onClose, onSaved }: { lang: Locale; 
   const [name, setName] = useState(model.nom);
   const [description, setDescription] = useState(model.description ?? "");
   const [category, setCategory] = useState(model.configuration?.categorie ?? "AUTRE");
+  const [packIds, setPackIds] = useState(model.pack_ids ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,7 +28,7 @@ export function ImportedForm({ lang, model, onClose, onSaved }: { lang: Locale; 
     setBusy(true);
     try {
       await apiClient.put(`/modeles-invitations/${model.id}`, {
-        nom: name.trim(), description: description.trim() || null, configuration: { categorie: category },
+        nom: name.trim(), description: description.trim() || null, configuration: { categorie: category }, pack_ids: packIds,
       });
       await onSaved();
     } catch {
@@ -46,6 +48,7 @@ export function ImportedForm({ lang, model, onClose, onSaved }: { lang: Locale; 
           </select>
         </label>
         <label className="block"><span className={label}>{f.description}</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={field} /></label>
+        <PackPicker lang={lang} value={packIds} onChange={setPackIds} />
         {error && <p role="alert" className="font-body text-body-sm text-error">{error}</p>}
         <div className="flex justify-between gap-gutter-sm border-t border-outline-light pt-gutter-sm">
           <button type="button" onClick={onClose} className={`${ghostButton} ${medium}`}>{t.cancel}</button>

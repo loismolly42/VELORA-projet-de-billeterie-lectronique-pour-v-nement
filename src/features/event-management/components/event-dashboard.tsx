@@ -72,7 +72,7 @@ export function EventDashboard({ id, lang, t, userName }: Props) {
   );
 
   function content(current: EventDashboardData) {
-    const { guests, invitations, tickets, orderedQuota, activeAgents, scans } = current;
+    const { guests, invitations, tickets, rights, activeAgents, scans } = current;
     const sent = invitations.filter((i) => i.date_envoi).length;
     const expected = tickets.filter((ticket) => ticket.statut === "VALIDE" || ticket.statut === "UTILISE").length;
     const arrived = tickets.filter((ticket) => ticket.statut === "UTILISE").length;
@@ -127,8 +127,8 @@ export function EventDashboard({ id, lang, t, userName }: Props) {
           </Panel>
           <Panel title={d.progress} hint={d.progressHint}>
             <Bar
-              label={orderedQuota ? `${d.guestsEntered} (${guests.length} / ${orderedQuota} ${d.quota})` : `${d.guestsEntered} (${guests.length})`}
-              value={orderedQuota ? percent(guests.length, orderedQuota) : guests.length ? 100 : 0}
+              label={rights.quota_personnes ? `${d.guestsEntered} (${rights.personnes_utilisees} / ${rights.quota_personnes} ${d.quota})` : `${d.guestsEntered} (${guests.length})`}
+              value={rights.quota_personnes ? percent(rights.personnes_utilisees, rights.quota_personnes) : guests.length ? 100 : 0}
             />
             <Bar label={`${d.ticketsGenerated} (${tickets.length})`} value={percent(guestsWithTicket, guests.length)} />
             <Bar label={`${d.invitationsSent} (${sent})`} value={percent(sent, invitations.length)} />

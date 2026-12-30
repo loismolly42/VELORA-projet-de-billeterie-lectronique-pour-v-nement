@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Hourglass, Palette, QrCode, Save, Search, Sparkles, Ticket as TicketIcon } from "lucide-react";
+import { ArrowRight, Hourglass, Lock, Palette, QrCode, Save, Search, Sparkles, Ticket as TicketIcon } from "lucide-react";
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { eventPath, EventShell } from "@/components/organizer/event-shell";
 import { gradientButton } from "@/components/organizer/shell-frame";
+import { RightsBanner } from "@/features/commercial/components/rights-banner";
 import { updateInvitation } from "@/features/event-management/api";
 import {
   Badge, card, fill, Field, input, Kpi, KpiRow, LoadState, Modal, Notice, outlineButton, panel, SectionTitle, smallButton,
@@ -124,7 +125,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
       <button type="button" onClick={() => void saveDesign()} disabled={saving} className={outlineButton}>
         <Save size={18} aria-hidden="true" /> {saving ? c.saving : s.saveDesign}
       </button>
-      <button type="button" onClick={() => setGenerating(true)} disabled={!without.length} className={gradientButton}>
+      <button type="button" onClick={() => setGenerating(true)} disabled={!without.length || !data.rights.commande_payee || data.rights.personnes_restantes === 0} className={`${gradientButton} disabled:cursor-not-allowed disabled:opacity-60`}>
         <Sparkles size={18} aria-hidden="true" /> {fill(s.generate, { n: without.length })}
       </button>
     </>
@@ -182,6 +183,8 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
             <Kpi dark label={s.remaining} icon={<Hourglass size={20} aria-hidden="true" />} value={without.length} aside={s.ready} note={s.remainingNote} />
           </KpiRow>
 
+          <RightsBanner rights={data.rights} lang={lang} t={t} eventId={id} />
+
           <section className={card}>
             <div className="flex flex-wrap items-center justify-between gap-gutter-md">
               <SectionTitle title={s.library} hint={s.libraryHint} />
@@ -199,11 +202,13 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
             <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
               {library.filter((item) => category === "all" || item.configuration?.categorie === category).map((item) => (
                 <div key={item.id} className={`flex flex-col overflow-hidden rounded-md ${model?.id === item.id ? "border-2 border-vibrant-purple bg-surface-lavender/40" : "border border-outline-light"}`}>
-                  <button type="button" aria-pressed={model?.id === item.id} onClick={() => setModelId(item.id)} className="cursor-pointer text-left">
+                  <button type="button" aria-pressed={model?.id === item.id} disabled={data.rights.modeles_verrouilles.includes(item.id)} onClick={() => setModelId(item.id)} className="cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-60">
                     <Thumbnail config={item.configuration} imported={item.version_publiee} />
                     <span className="flex items-center justify-between gap-gutter-sm p-3">
                       <span className="font-title text-title-md break-words">{item.nom}</span>
-                      {model?.id === item.id && <Badge tone="solid">{s.activeBadge}</Badge>}
+                      {data.rights.modeles_verrouilles.includes(item.id)
+                        ? <Badge tone="outline"><Lock size={12} aria-hidden="true" /> {t.screens.rights.lockedModel}</Badge>
+                        : model?.id === item.id && <Badge tone="solid">{s.activeBadge}</Badge>}
                     </span>
                   </button>
                   <div className="mt-auto flex items-center justify-between gap-gutter-sm px-3 pb-3">
@@ -330,7 +335,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
       )}
 
       {data && design && generating && (
-        <GenerateDialog t={t} eventId={data.event.id} guests={without} design={{ ...storedDesign(data, design, locale), theme: theme as TicketDesign["theme"] }} model={model?.statut === "ACTIF" ? model : undefined} onClose={() => setGenerating(false)} onDone={done} />
+        <GenerateDialog t={t} eventId={data.event.id} guests={without} rights={data.rights} design={{ ...storedDesign(data, design, locale), theme: theme as TicketDesign["theme"] }} model={model?.statut === "ACTIF" ? model : undefined} onClose={() => setGenerating(false)} onDone={done} />
       )}
       {preview?.ticket && design && (
         <Modal title={s.preview} closeLabel={c.close} onClose={() => setPreview(null)}>
@@ -339,7 +344,7 @@ export function TicketsScreen({ id, lang, t, userName }: Props) {
             ? <ImportedExperience version={preview.invitation.modele_version} data={dataFor(preview, preview.ticket.code_unique)} ticketType={preview.ticket.type_billet} lang={lang} rsvp={preview.invitation.reponse_rsvp} className="h-[60vh] w-full overflow-hidden rounded-md" />
             : <div className="flex justify-center">{ticketCard(preview, preview.ticket.code_unique)}</div>}
           <div className="flex flex-wrap justify-center gap-gutter-sm">
-            <button type="button" onClick={() => void copyLink(preview)} className={outlineButton}>{l.copy}</button>
+            <button type="button" disabled={!data!.rights.commande_payee} onClick={() => void copyLink(preview)} className={outlineButton}>{l.copy}</button>
             {link(preview) && <a href={link(preview)!} target="_blank" rel="noopener noreferrer" className={outlineButton}>{l.openPage}</a>}
           </div>
           <button

@@ -2,6 +2,13 @@ import type { AdminTexts } from "@/i18n/dictionaries/admin";
 import { resolveConfig, TEMPLATES } from "../registry";
 import { isImported, type ModelRecord } from "../types";
 
+/** Qui peut utiliser le modèle : tous les organisateurs, ou ceux des packs choisis. */
+export function accessLabel(model: ModelRecord, packs: { id: number; nom: string }[], t: AdminTexts["models"]): string {
+  if (model.statut !== "ACTIF") return t.nobody;
+  const names = packs.filter((pack) => model.pack_ids?.includes(pack.id)).map((pack) => pack.nom);
+  return names.length ? names.join(", ") : t.everyone;
+}
+
 /** Informations affichées, déduites de la configuration enregistrée en base. */
 export function modelInfo(model: ModelRecord, t: AdminTexts["models"]) {
   const category = model.configuration?.categorie ?? "AUTRE";

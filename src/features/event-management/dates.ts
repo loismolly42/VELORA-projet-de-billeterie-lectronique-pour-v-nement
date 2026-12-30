@@ -6,8 +6,11 @@ export function parseEventDate(value: string): Date {
   return new Date(value.slice(0, 16).replace(" ", "T"));
 }
 
+// Le serveur ferme les réponses sur « ANNULEE » ; « ANNULE » reste reconnu.
+export const isCancelled = (event: Evenement) => event.statut === "ANNULEE" || event.statut === "ANNULE";
+
 export function getPhase(event: Evenement, now = new Date()): EventPhase {
-  if (event.statut === "ANNULE") return "cancelled";
+  if (isCancelled(event)) return "cancelled";
 
   const start = parseEventDate(event.date_debut);
   // Sans date de fin, l'événement est considéré en cours jusqu'à la fin de la journée.

@@ -17,6 +17,8 @@ type Props = {
   model: ModelRecord;
   t: AdminTexts["models"];
   busy: boolean;
+  access: string;
+  onCommercial: () => void;
   onDetails: () => void;
   onPreview: () => void;
   onEdit: () => void;
@@ -24,7 +26,7 @@ type Props = {
   onPublishVersion: (versionId: number) => void;
 };
 
-export function ModelCard({ model, t, busy, onDetails, onPreview, onEdit, onStatus, onPublishVersion }: Props) {
+export function ModelCard({ model, t, busy, access, onCommercial, onDetails, onPreview, onEdit, onStatus, onPublishVersion }: Props) {
   const info = modelInfo(model, t);
   const published = model.statut === "ACTIF";
 
@@ -56,7 +58,7 @@ export function ModelCard({ model, t, busy, onDetails, onPreview, onEdit, onStat
             </div>
             <div>
               <dt className="font-label text-label-sm text-muted-light">{t.access}</dt>
-              <dd className="font-medium text-primary">{published ? t.everyone : t.nobody}</dd>
+              <dd className="font-medium break-words text-primary">{access}</dd>
             </div>
           </dl>
         </div>
@@ -72,7 +74,7 @@ export function ModelCard({ model, t, busy, onDetails, onPreview, onEdit, onStat
         {(published || (info.imported ? info.published : info.known)) && (
           <button type="button" disabled={busy} onClick={() => onStatus(published ? "INACTIF" : "ACTIF")} className={`${ghostButton} ${small}`}>{published ? t.unpublish : t.publish}</button>
         )}
-        <button type="button" disabled title={t.offersSoon} className={`${ghostButton} ${small} text-primary`}><Tag size={14} aria-hidden="true" /> {t.commercial}</button>
+        <button type="button" onClick={onCommercial} className={`${ghostButton} ${small} text-primary`}><Tag size={14} aria-hidden="true" /> {t.commercial}</button>
         {model.statut === "ARCHIVE" ? (
           <button type="button" disabled={busy} onClick={() => onStatus("BROUILLON")} className={`${ghostButton} ${small} ml-auto text-muted-light`}><RotateCcw size={14} aria-hidden="true" /> {t.restore}</button>
         ) : (

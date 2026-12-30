@@ -137,7 +137,20 @@ export type Order = {
   pack?: Pack | null;
 };
 
+/** Droits de l'événement, calculés par le serveur à partir des commandes payées. */
+export type Rights = {
+  commande_payee: boolean;
+  quota_personnes: number;
+  personnes_utilisees: number;
+  personnes_restantes: number;
+  agents_autorises: number;
+  agents_utilises: number;
+  agents_restants: number;
+  modeles_verrouilles: number[];
+};
+
 export type EventDashboardData = {
+  rights: Rights;
   event: Evenement;
   events: Evenement[];
   organisations: Organisation[];
@@ -147,7 +160,6 @@ export type EventDashboardData = {
   invitations: Invitation[];
   tickets: Ticket[];
   orders: Order[];
-  orderedQuota: number;
   activeAgents: number;
   assignments: Assignment[];
   agentRequests: AgentRequest[];

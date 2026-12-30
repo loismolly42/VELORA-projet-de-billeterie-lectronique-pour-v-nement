@@ -1,5 +1,11 @@
 // Textes des écrans d'un événement : invitations, billets, agents, contrôle d'accès.
 export const eventScreensFr = {
+  rights: {
+    lockedTitle: "Aucun pack payé pour le moment", lockedText: "Vous pouvez préparer votre événement et votre liste d'invités. La création et l'envoi des billets et l'ajout d'agents s'ouvrent dès qu'une commande est payée et validée par l'administrateur VELORA.",
+    seePacks: "Voir les packs", quota: "{used} personne(s) sur {total}", left: "{n} place(s) restante(s)", full: "Votre quota est atteint. Commandez un autre pack pour ajouter des personnes.",
+    needs: "Il faut {need} place(s) et il n'en reste que {left}.", agents: "{used} agent(s) sur {total} autorisé(s) par votre pack", agentsNone: "Aucun agent inclus pour le moment : vos demandes sont tout de même transmises à l'administrateur.",
+    lockedModel: "Réservé à un pack",
+  },
   common: {
     close: "Fermer", cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…", search: "Rechercher",
     error: "L'opération a échoué. Réessayez.", previous: "Précédent", next: "Suivant", actions: "Actions",
@@ -8,7 +14,7 @@ export const eventScreensFr = {
   invitations: {
     title: "Invitations", subtitle: "Gérez vos invités, leurs invitations et leurs réponses.",
     import: "Importer une liste", add: "Ajouter un invité", create: "Créer une invitation",
-    kpiLabel: "Indicateurs des invitations", guests: "Invités enregistrés", quota: "Sur un quota de {n} places", noQuota: "Aucune commande de pack pour le moment",
+    kpiLabel: "Indicateurs des invitations", guests: "Invités enregistrés", quota: "Quota : {used} / {n} personnes", noQuota: "Aucune commande payée",
     generated: "Invitations générées", withoutTicket: "{n} profils sans billet généré",
     sent: "Invitations envoyées", toSend: "{n} prêtes en attente d'envoi",
     responses: "Réponses reçues", tabs: { all: "Tous les invités", generated: "Invitations générées", pending: "En attente de réponse", accepted: "Acceptées", declined: "Refusées" },
@@ -91,22 +97,22 @@ export const eventScreensFr = {
     ticket: "Billet {code}",
   },
   orders: {
-    title: "Packs & commandes", subtitle: "Consultez votre quota d'invitations, ajoutez des options et suivez vos commandes.", eyebrow: "Pack dédié à cet événement",
-    order: "Commander un service", current: "Pack souscrit pour cet événement", noPack: "Aucun pack commandé", noPackHint: "Choisissez un pack ci-dessous pour définir votre quota d'invitations.",
-    invitationsCount: "{n} invitations", pendingBadge: "En attente de paiement", paidBadge: "Actif • Payé", activeBadge: "Enregistré",
-    pendingNote: "{n} invitations de ce quota attendent encore leur paiement.",
-    total: "Quota total", used: "Invitations consommées", left: "Invitations restantes", usage: "Utilisation du quota", over: "Quota dépassé de {n} invitation(s).",
+    title: "Packs & commandes", subtitle: "Consultez votre quota de personnes invitées, ajoutez des options et suivez vos commandes.", eyebrow: "Pack dédié à cet événement",
+    order: "Commander un service", current: "Pack souscrit pour cet événement", noPack: "Aucun pack commandé", noPackHint: "Choisissez un pack ci-dessous pour définir votre quota de personnes invitées.",
+    invitationsCount: "{n} personnes", pendingBadge: "En attente de paiement", paidBadge: "Actif • Payé", activeBadge: "Enregistré",
+    pendingNote: "{n} places supplémentaires attendent la validation du paiement.",
+    total: "Quota payé (personnes)", used: "Personnes invitées", left: "Places restantes", usage: "Utilisation du quota", over: "Quota dépassé de {n} personne(s).",
     included: "Services inclus dans votre pack", includedEmpty: "Les services de votre pack apparaîtront ici après votre commande.",
-    incInvitations: "{n} invitations numériques personnalisées", incQr: "QR code unique et refus du second scan", incAgents: "{n} agent(s) de contrôle le jour J",
+    incInvitations: "Invitations numériques pour {n} personnes", incQr: "QR code unique et refus du second scan", incAgents: "{n} agent(s) de contrôle le jour J",
     available: "Packs disponibles", availableEmpty: "Aucun pack n'est proposé pour le moment. L'administrateur VELORA doit en publier.",
-    packLine: "{n} invitations • {agents} agent(s)", buy: "Commander",
+    packLine: "{n} personnes • {agents} agent(s)", buy: "Commander",
     extraAgents: "Agents de contrôle supplémentaires", extraAgentsHint: "Faites une demande, l'administrateur fixe le tarif.", ask: "Demander",
     history: "Historique des commandes", historyHint: "Commandes et prestations associées à cet événement.", historyEmpty: "Aucune commande pour cet événement.",
     cols: { reference: "Référence", service: "Prestation", date: "Date", amount: "Montant", status: "Statut" },
-    packService: "{name} ({n} invitations)", customService: "Commande de {n} invitations", agentService: "{n} agent(s) de contrôle", toQuote: "À chiffrer",
+    packService: "{name} ({n} personnes)", customService: "Commande de {n} personnes", agentService: "{n} agent(s) de contrôle", toQuote: "À chiffrer",
     status: { EN_ATTENTE: "En attente", PAYEE: "Réglée", PAYE: "Réglée", LIVREE: "Livrée", VALIDEE: "Validée", TERMINEE: "Terminée", ANNULEE: "Annulée", ACCEPTEE: "Acceptée", REFUSEE: "Refusée" },
     modal: {
-      title: "Commander un pack", pack: "Pack souhaité", text: "{n} invitations et {agents} agent(s) pour {price}.",
+      title: "Commander un pack", pack: "Pack souhaité", text: "{n} personnes et {agents} agent(s) pour {price}.",
       note: "La commande est enregistrée « en attente ». Le paiement en ligne n'est pas encore disponible et vous ne pourrez pas l'annuler vous-même.",
       duplicate: "Ce pack a déjà une commande en attente pour cet événement.", confirm: "Confirmer la commande", sending: "Envoi…",
     },
@@ -130,6 +136,12 @@ export const eventScreensFr = {
 };
 
 export const eventScreensEn: typeof eventScreensFr = {
+  rights: {
+    lockedTitle: "No paid pack yet", lockedText: "You can prepare your event and guest list. Creating and sending tickets and adding agents unlock once an order is paid and approved by the VELORA administrator.",
+    seePacks: "See packs", quota: "{used} of {total} people used", left: "{n} place(s) left", full: "Your quota is reached. Order another pack to add people.",
+    needs: "This needs {need} place(s) and only {left} remain.", agents: "{used} of {total} agent(s) allowed by your pack", agentsNone: "No agent included yet: your requests are still sent to the administrator.",
+    lockedModel: "Reserved for a pack",
+  },
   common: {
     close: "Close", cancel: "Cancel", save: "Save", saving: "Saving…", search: "Search",
     error: "Something went wrong. Please try again.", previous: "Previous", next: "Next", actions: "Actions",
@@ -138,7 +150,7 @@ export const eventScreensEn: typeof eventScreensFr = {
   invitations: {
     title: "Invitations", subtitle: "Manage your guests, their invitations and replies.",
     import: "Import a list", add: "Add a guest", create: "Create an invitation",
-    kpiLabel: "Invitation figures", guests: "Registered guests", quota: "Out of {n} places", noQuota: "No pack ordered yet",
+    kpiLabel: "Invitation figures", guests: "Registered guests", quota: "Quota: {used} / {n} people", noQuota: "No paid order",
     generated: "Invitations generated", withoutTicket: "{n} guests without a ticket",
     sent: "Invitations sent", toSend: "{n} waiting to be sent",
     responses: "Replies received", tabs: { all: "All guests", generated: "Generated", pending: "Awaiting reply", accepted: "Accepted", declined: "Declined" },
@@ -221,22 +233,22 @@ export const eventScreensEn: typeof eventScreensFr = {
     ticket: "Ticket {code}",
   },
   orders: {
-    title: "Packs & orders", subtitle: "Check your invitation quota, add options and follow your orders.", eyebrow: "Pack for this event",
-    order: "Order a service", current: "Pack ordered for this event", noPack: "No pack ordered", noPackHint: "Choose a pack below to set your invitation quota.",
-    invitationsCount: "{n} invitations", pendingBadge: "Awaiting payment", paidBadge: "Active • Paid", activeBadge: "Registered",
-    pendingNote: "{n} invitations of this quota are still awaiting payment.",
-    total: "Total quota", used: "Invitations used", left: "Invitations left", usage: "Quota usage", over: "Quota exceeded by {n} invitation(s).",
+    title: "Packs & orders", subtitle: "Check your guest quota, add options and follow your orders.", eyebrow: "Pack for this event",
+    order: "Order a service", current: "Pack ordered for this event", noPack: "No pack ordered", noPackHint: "Choose a pack below to set your guest quota.",
+    invitationsCount: "{n} people", pendingBadge: "Awaiting payment", paidBadge: "Active • Paid", activeBadge: "Registered",
+    pendingNote: "{n} extra places are awaiting payment approval.",
+    total: "Paid quota (people)", used: "People invited", left: "Places left", usage: "Quota usage", over: "Quota exceeded by {n} people.",
     included: "Services included in your pack", includedEmpty: "Your pack services will appear here once you order.",
-    incInvitations: "{n} personalised digital invitations", incQr: "Unique QR code, second scan refused", incAgents: "{n} control agent(s) on the day",
+    incInvitations: "Digital invitations for {n} people", incQr: "Unique QR code, second scan refused", incAgents: "{n} control agent(s) on the day",
     available: "Available packs", availableEmpty: "No pack is on offer yet. The VELORA administrator needs to publish some.",
-    packLine: "{n} invitations • {agents} agent(s)", buy: "Order",
+    packLine: "{n} people • {agents} agent(s)", buy: "Order",
     extraAgents: "Extra control agents", extraAgentsHint: "Send a request, the administrator sets the price.", ask: "Request",
     history: "Order history", historyHint: "Orders and services for this event.", historyEmpty: "No order for this event.",
     cols: { reference: "Reference", service: "Service", date: "Date", amount: "Amount", status: "Status" },
-    packService: "{name} ({n} invitations)", customService: "Order of {n} invitations", agentService: "{n} control agent(s)", toQuote: "To be quoted",
+    packService: "{name} ({n} people)", customService: "Order for {n} people", agentService: "{n} control agent(s)", toQuote: "To be quoted",
     status: { EN_ATTENTE: "Pending", PAYEE: "Paid", PAYE: "Paid", LIVREE: "Delivered", VALIDEE: "Approved", TERMINEE: "Completed", ANNULEE: "Cancelled", ACCEPTEE: "Accepted", REFUSEE: "Refused" },
     modal: {
-      title: "Order a pack", pack: "Pack", text: "{n} invitations and {agents} agent(s) for {price}.",
+      title: "Order a pack", pack: "Pack", text: "{n} people and {agents} agent(s) for {price}.",
       note: "The order is saved as pending. Online payment is not available yet and you cannot cancel it yourself.",
       duplicate: "This pack already has a pending order for this event.", confirm: "Confirm order", sending: "Sending…",
     },

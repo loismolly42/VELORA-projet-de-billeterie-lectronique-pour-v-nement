@@ -16,14 +16,14 @@ type Common = { t: Dictionary["organizer"]; eventId: number; onClose: () => void
 const errorText = "rounded-base border border-error/40 bg-error/10 px-gutter-md py-2 font-body text-body-sm text-error";
 
 /** Ajout d'un invité, ou modification si `row` est fourni. */
-export function GuestForm({ t, eventId, onClose, onDone, row, design, modelId }: Common & { row?: GuestRow; design: TicketDesign; modelId?: number }) {
+export function GuestForm({ t, eventId, onClose, onDone, row, design, modelId, locked }: Common & { row?: GuestRow; design: TicketDesign; modelId?: number; locked?: boolean }) {
   const s = t.screens;
   const f = s.invitations.form;
   const initialName = row ? guestName(row.guest) : "";
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(row?.guest.telephone ?? "");
   const [email, setEmail] = useState(row?.guest.email ?? "");
-  const [type, setType] = useState<string>("STANDARD");
+  const [type, setType] = useState<string>(locked ? "" : "STANDARD");
   const [places, setPlaces] = useState(row?.places ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export function GuestForm({ t, eventId, onClose, onDone, row, design, modelId }:
           {!row && (
             <Field label={f.type}>
               <select value={type} onChange={(e) => { setType(e.target.value); setPlaces(DEFAULT_PLACES[e.target.value] ?? 1); }} className={input}>
-                {TICKET_TYPES.map((code) => <option key={code} value={code}>{s.common.types[code]}</option>)}
+                {TICKET_TYPES.map((code) => <option key={code} value={code} disabled={locked}>{s.common.types[code]}</option>)}
                 <option value="">{f.noTicket}</option>
               </select>
             </Field>

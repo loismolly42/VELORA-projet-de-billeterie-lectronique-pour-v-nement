@@ -8,6 +8,7 @@ import { fetchAll } from "@/features/event-management/api";
 import { fill, Notice } from "@/features/event-management/components/ui";
 import type { Locale } from "@/i18n/config";
 import { adminTexts } from "@/i18n/dictionaries/admin";
+import type { Pack } from "@/features/event-management/types";
 import { apiClient } from "@/lib/api/client";
 import type { ImportedVersion, ModelStatus } from "../types";
 import { DetailsModal, type DatedModel } from "./details-modal";
@@ -15,13 +16,13 @@ import { ImportModal } from "./import-modal";
 import { ImportedForm } from "./imported-form";
 import { ModelCard } from "./model-card";
 import { ModelForm } from "./model-form";
-import { modelInfo } from "./model-info";
+import { accessLabel, modelInfo } from "./model-info";
 import { PreviewModal } from "./preview-modal";
 import { field, ghostButton, medium, primaryButton, small, surface } from "./ui";
 
 const PER_PAGE = 6;
 type Tab = "library" | "requests" | "creations";
-const NO_FILTER = { search: "", category: "", type: "", status: "" };
+const NO_FILTER = { search: "", category: "", type: "", status: "", offer: "" };
 
 /** Début du trimestre en cours, pour compter les ajouts récents. */
 const quarterStart = () => {
@@ -32,6 +33,9 @@ const quarterStart = () => {
 export function ModelsScreen({ lang }: { lang: Locale }) {
   const t = adminTexts(lang).models;
   const [models, setModels] = useState<DatedModel[] | null>(null);
+  const [packs, setPacks] = useState<Pack[]>([]);
+  // La fiche s'ouvre sur les informations quand on vient du bouton « Commercial ».
+  const [editStep, setEditStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("library");
@@ -48,6 +52,7 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
     [],
   );
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { fetchAll<Pack>("/packs").then(setPacks, () => setPacks([])); }, []);
 
   async function act(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -84,7 +89,8 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
     return model.nom.toLocaleLowerCase().includes(filters.search.trim().toLocaleLowerCase())
       && (!filters.category || info.category === filters.category)
       && (!filters.type || info.type === filters.type)
-      && (!filters.status || model.statut === filters.status);
+      && (!filters.status || model.statut === filters.status)
+      && (!filters.offer || Boolean(model.pack_ids?.includes(Number(filters.offer))));
   });
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const current = Math.min(page, pages);
@@ -177,7 +183,7 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
             <div className="grid grid-cols-2 gap-gutter-xs sm:flex sm:flex-wrap sm:items-center">
               {select(t.categoryFilter, t.allCategories, filters.category, t.categories, (category) => filter({ category }))}
               {select(t.typeFilter, t.allTypes, filters.type, t.types, (type) => filter({ type }))}
-              <select aria-label={t.offerFilter} disabled title={t.offersSoon} className={`${field} sm:w-auto!`}><option>{t.allOffers}</option></select>
+              {select(t.offerFilter, t.allOffers, filters.offer, Object.fromEntries(packs.map((pack) => [String(pack.id), pack.nom])), (offer) => filter({ offer }))}
               {select(t.statusFilter, t.allStatuses, filters.status, t.status, (status) => filter({ status }))}
             </div>
           </section>
@@ -194,7 +200,9 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
                 busy={busy}
                 onDetails={() => setDetails(model)}
                 onPreview={() => { const info = modelInfo(model, t); setPreview({ model, version: info.latest }); }}
-                onEdit={() => setEditing(model)}
+                access={accessLabel(model, packs, t)}
+                onEdit={() => { setEditStep(0); setEditing(model); }}
+                onCommercial={() => { setEditStep(1); setEditing(model); }}
                 onStatus={(status) => void setStatus(model, status)}
                 onPublishVersion={(versionId) => void publishVersion(model, versionId)}
               />
@@ -240,6 +248,7 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
         <ModelForm
           lang={lang}
           model={editing === "new" ? null : editing}
+          initialStep={editStep}
           onClose={() => setEditing(null)}
           onSaved={async () => { setEditing(null); await reload(); setNotice({ message: t.saved }); }}
         />
@@ -248,6 +257,7 @@ export function ModelsScreen({ lang }: { lang: Locale }) {
         <DetailsModal
           lang={lang}
           model={details}
+          access={accessLabel(details, packs, t)}
           onClose={() => setDetails(null)}
           onArchive={() => { setDetails(null); void setStatus(details, "ARCHIVE"); }}
           onRemove={() => { setDetails(null); void act(() => apiClient.delete(`/modeles-invitations/${details.id}`), t.removed); }}

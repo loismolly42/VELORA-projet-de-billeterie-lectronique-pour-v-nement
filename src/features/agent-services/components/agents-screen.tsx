@@ -126,7 +126,7 @@ export function AgentsScreen({ id, lang, t, userName }: Props) {
       {data && (
         <>
           <KpiRow label={s.kpiLabel}>
-            <Kpi label={s.assigned} icon={<IdCard size={20} aria-hidden="true" />} value={data.activeAgents} note={s.assignedNote} />
+            <Kpi label={s.assigned} icon={<IdCard size={20} aria-hidden="true" />} value={data.activeAgents} note={data.rights.agents_autorises ? fill(t.screens.rights.agents, { used: data.rights.agents_utilises, total: data.rights.agents_autorises }) : t.screens.rights.agentsNone} />
             <Kpi label={s.pending} icon={<ShieldCheck size={20} aria-hidden="true" />} value={data.assignments.filter((a) => a.statut === "EN_ATTENTE").length} note={fill(s.pendingNote, { n: data.agentRequests.filter((r) => r.statut === "EN_ATTENTE").length })} />
             <Kpi label={s.validated} icon={<ScanQrCode size={20} aria-hidden="true" />} value={count("ACCEPTE")} note={fill(s.validatedNote, { duplicates: count("DEJA_UTILISE"), refused: count("INVALIDE") + count("EXPIRE") })} />
             <Kpi dark label={s.lastActivity} icon={<Clock size={20} aria-hidden="true" />} value={log[0] ? time(log[0].scan.date_heure_scan) : "—"} note={log[0] ? log[0].agent : s.noActivity} />

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { initialsOf } from "@/components/organizer/shell-frame";
 import { routes } from "@/config";
 import { fill, input } from "@/features/event-management/components/ui";
-import { parseEventDate } from "@/features/event-management/dates";
+import { isCancelled, parseEventDate } from "@/features/event-management/dates";
 import { DEFAULT_PLACES, guestName, shortCode } from "@/features/event-management/tickets";
 import type { Evenement, Guest, Ticket } from "@/features/event-management/types";
 import { logout } from "@/features/identity/api";
@@ -25,7 +25,7 @@ const normalise = (value: string) => value.normalize("NFD").replace(/\p{Diacriti
 // Événement proposé à l'ouverture : le plus proche de maintenant parmi ceux encore ouverts.
 function closest(events: Evenement[]): Evenement | undefined {
   const rank = (event: Evenement) =>
-    (["TERMINEE", "ANNULE"].includes(event.statut) ? 1e15 : 0) + Math.abs(parseEventDate(event.date_debut).getTime() - Date.now());
+    ((event.statut === "TERMINEE" || isCancelled(event)) ? 1e15 : 0) + Math.abs(parseEventDate(event.date_debut).getTime() - Date.now());
   return [...events].sort((a, b) => rank(a) - rank(b))[0];
 }
 
@@ -78,7 +78,7 @@ export function AgentSpace({ lang, t, types, userName }: Props) {
   // Fige le choix automatique : un rafraîchissement ne doit pas changer d'événement.
   if (event && chosen !== event.id) setChosen(event.id);
 
-  const closed = !!event && ["TERMINEE", "ANNULE"].includes(event.statut);
+  const closed = !!event && (event.statut === "TERMINEE" || isCancelled(event));
   const scans = mission?.scans.filter((scan) => scan.evenement_id === event?.id) ?? [];
   const allowed = scans.filter((scan) => scan.resultat === "ACCEPTE").length;
 

@@ -33,6 +33,8 @@ export type ModelRecord = {
   description: string | null;
   statut: ModelStatus;
   configuration: TemplateConfig | null;
+  /** Vide : disponible avec toute commande payée. */
+  pack_ids?: number[];
   invitations_count?: number;
   version_publiee?: ImportedVersion | null;
   /** Réservée à l'administrateur. */

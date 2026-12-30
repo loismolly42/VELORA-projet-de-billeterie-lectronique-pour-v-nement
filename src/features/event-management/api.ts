@@ -2,7 +2,7 @@ import type { ModelRecord } from "@/features/invitation-templates/types";
 import { apiClient } from "@/lib/api/client";
 import type {
   AgentRequest, Assignment, EventDashboardData, Evenement, EventWithGuests, Guest, Invitation,
-  NewEvent, Order, Organisation, Personalisation, Scan, Ticket,
+  NewEvent, Order, Organisation, Personalisation, Rights, Scan, Ticket,
 } from "./types";
 
 type Page<T> = { data: T[]; meta?: { last_page?: number } };
@@ -63,7 +63,7 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
   const event = data.data;
   const mine = <T extends { evenement_id: number }>(items: T[]) => items.filter((i) => i.evenement_id === event.id);
 
-  const [events, organisations, guests, invitations, live, orders, assignments, agentRequests, models] = await Promise.all([
+  const [events, organisations, guests, invitations, live, orders, assignments, agentRequests, models, rights] = await Promise.all([
     fetchAll<Evenement>("/evenements"),
     fetchAll<Organisation>("/organisations"),
     fetchAll<Guest>("/invites"),
@@ -73,9 +73,11 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     fetchAll<Assignment>("/affectations-agents"),
     fetchAll<AgentRequest>("/demandes-agents"),
     fetchAll<ModelRecord>("/modeles-invitations").catch(() => []),
+    apiClient.get<{ data: Rights }>(`/evenements/${event.id}/droits`).then((response) => response.data.data),
   ]);
 
   return {
+    rights,
     models,
     event,
     events,
@@ -84,9 +86,6 @@ export async function getEventDashboard(id: string): Promise<EventDashboardData>
     invitations: mine(invitations),
     ...live,
     orders: mine(orders),
-    orderedQuota: mine(orders)
-      .filter((order) => !order.statut.startsWith("ANNUL"))
-      .reduce((sum, order) => sum + order.quota_invitations, 0),
     assignments: mine(assignments),
     activeAgents: mine(assignments).filter((a) => a.statut === "ACTIF").length,
     agentRequests: mine(agentRequests),

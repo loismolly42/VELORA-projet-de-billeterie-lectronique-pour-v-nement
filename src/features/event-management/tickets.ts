@@ -41,10 +41,12 @@ export function defaultDate(data: EventDashboardData, locale: string): string {
 /** Modèle en vigueur : celui des invitations les plus récentes, sinon le premier publié. */
 export function currentModel(data: EventDashboardData): ModelRecord | undefined {
   const used = latest(data.invitations).find((i) => i.modele_id)?.modele_id;
-  const published = data.models.filter((m) => m.statut === "ACTIF");
+  // Un modèle réservé à un autre pack n'est jamais proposé par défaut.
+  const usable = data.models.filter((m) => !data.rights.modeles_verrouilles.includes(m.id));
+  const published = usable.filter((m) => m.statut === "ACTIF");
   // Invitations antérieures à la bibliothèque : le modèle classique de leur thème.
   const theme = latest(data.invitations).find((i) => i.personnalisation?.theme)?.personnalisation?.theme;
-  return data.models.find((m) => m.id === used)
+  return usable.find((m) => m.id === used)
     ?? (theme ? published.find((m) => m.configuration?.composant === "classique" && m.configuration.reglages.theme === theme) : undefined)
     ?? (theme ? undefined : published[0]);
 }

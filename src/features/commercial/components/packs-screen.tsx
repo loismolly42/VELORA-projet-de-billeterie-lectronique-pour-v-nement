@@ -66,12 +66,13 @@ export function PacksScreen({ id, lang, t, userName }: Props) {
 
   function summary(current: EventDashboardData) {
     const active = current.orders.filter((item) => !cancelled(item));
-    const total = current.orderedQuota;
-    const used = current.invitations.length;
+    const total = current.rights.quota_personnes;
+    const used = current.rights.personnes_utilisees;
     const rate = total ? Math.round((used / total) * 100) : 0;
     const pending = active.filter((item) => item.statut === "EN_ATTENTE").reduce((sum, item) => sum + item.quota_invitations, 0);
-    const paid = active.length > 0 && active.every((item) => PAID.includes(item.statut));
-    const main = [...active].sort((a, b) => b.quota_invitations - a.quota_invitations)[0];
+    const paid = current.rights.commande_payee && !pending;
+    // Le pack mis en avant est un pack payé s'il y en a un.
+    const main = [...active].sort((a, b) => Number(b.statut === "PAYEE") - Number(a.statut === "PAYEE") || b.quota_invitations - a.quota_invitations)[0];
     const title = main ? `${main.pack?.nom ?? o.current} — ${fill(o.invitationsCount, { n: total })}` : o.noPack;
 
     return (
@@ -84,7 +85,7 @@ export function PacksScreen({ id, lang, t, userName }: Props) {
           </div>
           {main && (
             <span className="rounded-full border border-outline-dark bg-surface-card-dark px-4 py-1.5 font-label text-label-md text-lavender">
-              {paid ? o.paidBadge : pending ? o.pendingBadge : o.activeBadge}
+              {paid ? o.paidBadge : pending ? o.pendingBadge : current.rights.commande_payee ? o.paidBadge : o.activeBadge}
             </span>
           )}
         </div>
@@ -112,10 +113,9 @@ export function PacksScreen({ id, lang, t, userName }: Props) {
   }
 
   function services(current: EventDashboardData) {
-    const active = current.orders.filter((item) => !cancelled(item));
-    const agents = active.reduce((sum, item) => sum + item.nb_agents_autorises, 0);
-    const included = active.length
-      ? [fill(o.incInvitations, { n: current.orderedQuota }), o.incQr, ...(agents ? [fill(o.incAgents, { n: agents })] : [])]
+    const { commande_payee, quota_personnes, agents_autorises: agents } = current.rights;
+    const included = commande_payee
+      ? [fill(o.incInvitations, { n: quota_personnes }), o.incQr, ...(agents ? [fill(o.incAgents, { n: agents })] : [])]
       : [];
     const row = "flex items-center justify-between gap-gutter-sm rounded-md border border-outline-light bg-surface-lavender/35 p-3.5";
 

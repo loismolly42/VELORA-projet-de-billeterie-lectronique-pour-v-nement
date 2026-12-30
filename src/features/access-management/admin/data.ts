@@ -1,6 +1,6 @@
 import { assignmentName, assignmentUserId } from "@/features/agent-services/components/activity";
 import { fetchAll } from "@/features/event-management/api";
-import { parseEventDate } from "@/features/event-management/dates";
+import { isCancelled, parseEventDate } from "@/features/event-management/dates";
 import { guestName, shortCode } from "@/features/event-management/tickets";
 import type { Assignment, Evenement, Guest, Organisation, Scan, Ticket } from "@/features/event-management/types";
 
@@ -59,7 +59,7 @@ export async function loadControl(): Promise<ControlData> {
       guest: ticket.invite_id ? (guestById.get(ticket.invite_id) ?? "") : "",
       event: event ?? null,
       organisation: organiser(event),
-      closed: !!event && ["TERMINEE", "ANNULE"].includes(event.statut),
+      closed: !!event && (event.statut === "TERMINEE" || isCancelled(event)),
       expired: !!ticket.date_expiration && new Date(ticket.date_expiration).getTime() < Date.now(),
     };
   });

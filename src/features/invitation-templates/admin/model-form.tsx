@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/api/client";
 import { resolveConfig, TEMPLATES } from "../registry";
 import type { ModelRecord, ModelStatus, TemplateConfig } from "../types";
 import { CardVisual } from "./card-visual";
+import { PackPicker } from "./pack-picker";
 import { PreviewModal } from "./preview-modal";
 import { AdminModal, field, ghostButton, medium, primaryButton, small } from "./ui";
 
@@ -16,13 +17,14 @@ const CATEGORIES = ["MARIAGE", "ANNIVERSAIRE", "FIANCAILLES", "SOIREE_PRIVEE", "
 const VARIABLES = ["guest_name", "event_title", "event_date", "event_location", "qr_code"];
 const label = "mb-1 block font-label text-label-sm text-muted-light";
 
-export function ModelForm({ lang, model, onClose, onSaved }: { lang: Locale; model: ModelRecord | null; onClose: () => void; onSaved: () => Promise<void> }) {
+export function ModelForm({ lang, model, initialStep = 0, onClose, onSaved }: { lang: Locale; model: ModelRecord | null; initialStep?: number; onClose: () => void; onSaved: () => Promise<void> }) {
   const t = adminTexts(lang).models;
   const f = t.form;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [name, setName] = useState(model?.nom ?? "");
   const [description, setDescription] = useState(model?.description ?? "");
   const [config, setConfig] = useState<TemplateConfig>(() => resolveConfig(model ? model.configuration : { composant: "enveloppe", categorie: "MARIAGE" }));
+  const [packIds, setPackIds] = useState(model?.pack_ids ?? []);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +37,7 @@ export function ModelForm({ lang, model, onClose, onSaved }: { lang: Locale; mod
     }
     setBusy(true);
     setError("");
-    const body = { nom: name.trim(), description: description.trim() || null, configuration: config, ...(statut && { statut }) };
+    const body = { nom: name.trim(), description: description.trim() || null, configuration: config, pack_ids: packIds, ...(statut && { statut }) };
     try {
       if (model) await apiClient.put(`/modeles-invitations/${model.id}`, body);
       else await apiClient.post("/modeles-invitations", body);
@@ -131,6 +133,7 @@ export function ModelForm({ lang, model, onClose, onSaved }: { lang: Locale; mod
                 </label>
               ))}
             </fieldset>
+            <PackPicker lang={lang} value={packIds} onChange={setPackIds} />
           </>
         )}
 

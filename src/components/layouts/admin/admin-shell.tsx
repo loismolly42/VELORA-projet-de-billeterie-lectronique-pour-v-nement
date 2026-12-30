@@ -14,13 +14,14 @@ import { adminTexts, type AdminTexts } from "@/i18n/dictionaries/admin";
 
 type Key = keyof AdminTexts["shell"];
 // `path` absent : écran pas encore intégré, l'entrée reste visible mais inactive.
-type Item = { label: Key; icon: LucideIcon; path?: string };
+// `match` : entrée active sur les pages de détail seulement.
+type Item = { label: Key; icon: LucideIcon; path?: string; match?: RegExp };
 
 const DASHBOARD: Item = { label: "dashboard", icon: LayoutDashboard, path: "/admin/dashboard" };
 const GROUPS: { title: Key; items: Item[] }[] = [
-  { title: "users", items: [{ label: "overview", icon: Users }] },
-  { title: "events", items: [{ label: "overview", icon: PartyPopper }, { label: "eventSheet", icon: FileText }] },
-  { title: "commerce", items: [{ label: "overview", icon: Banknote }, { label: "offers", icon: Package }] },
+  { title: "users", items: [{ label: "overview", icon: Users, path: "/admin/utilisateurs" }] },
+  { title: "events", items: [{ label: "overview", icon: PartyPopper, path: "/admin/evenements" }, { label: "eventSheet", icon: FileText, path: "/admin/evenements", match: /\/admin\/evenements\/\d+$/ }] },
+  { title: "commerce", items: [{ label: "overview", icon: Banknote, path: "/admin/commandes" }, { label: "offers", icon: Package, path: "/admin/offres" }] },
   { title: "invitations", items: [{ label: "overview", icon: Mail, path: "/admin/invitations" }, { label: "models", icon: SwatchBook, path: "/admin/modeles" }, { label: "access", icon: ScanLine, path: "/admin/access-control" }] },
 ];
 const BOTTOM: Item[] = [{ label: "notifications", icon: Bell }, { label: "settings", icon: Settings }];
@@ -39,7 +40,7 @@ export function AdminShell({ lang, userName, children }: { lang: Locale; userNam
     () => "",
   );
 
-  const isActive = (item: Item) => Boolean(item.path && pathname.endsWith(item.path));
+  const isActive = (item: Item) => (item.match ? item.match.test(pathname) : Boolean(item.path && pathname.endsWith(item.path)));
   const current = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)].find(isActive);
   const group = GROUPS.find((g) => g.items.some(isActive));
   const initials = initialsOf(userName) || "SA";

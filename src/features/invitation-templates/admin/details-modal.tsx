@@ -12,8 +12,8 @@ import { AdminModal, ghostButton, medium, primaryButton } from "./ui";
 
 export type DatedModel = ModelRecord & { created_at?: string; updated_at?: string };
 
-export function DetailsModal({ lang, model, onClose, onArchive, onRemove, onPreviewVersion, onPublishVersion, onImportVersion }: {
-  lang: Locale; model: DatedModel; onClose: () => void; onArchive: () => void; onRemove: () => void;
+export function DetailsModal({ lang, model, access, onClose, onArchive, onRemove, onPreviewVersion, onPublishVersion, onImportVersion }: {
+  lang: Locale; model: DatedModel; access: string; onClose: () => void; onArchive: () => void; onRemove: () => void;
   onPreviewVersion: (version: VersionRecord) => void; onPublishVersion: (version: VersionRecord) => void; onImportVersion: () => void;
 }) {
   const t = adminTexts(lang).models;
@@ -23,7 +23,7 @@ export function DetailsModal({ lang, model, onClose, onArchive, onRemove, onPrev
   const day = (value?: string) => (value ? new Date(value).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const facts = [
     [d.uses, fill(t.invitations, { n: info.uses })],
-    [t.access, model.statut === "ACTIF" ? t.everyone : t.nobody],
+    [t.access, access],
     [d.created, day(model.created_at)],
     [d.updated, day(model.updated_at)],
   ];
