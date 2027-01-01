@@ -44,7 +44,7 @@ export function StatusBars({ label, parts }: { label: string; parts: { label: st
   );
 }
 
-const SHADES = ["#4C1D95", "#6D28D9", "#8B5CF6", "#C4B5FD"];
+const SHADES = ["#4C1D95", "#6D28D9", "#8B5CF6", "#C4B5FD", "#291344", "#160B25"];
 
 export function CategoryDonut({ label, total, parts, empty }: { label: string; total: number; parts: { label: string; value: number; text: string }[]; empty: string }) {
   const share = (value: number) => (total ? (value / total) * 100 : 0);

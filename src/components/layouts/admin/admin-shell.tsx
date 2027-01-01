@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { initialsOf } from "@/components/organizer/shell-frame";
 import { LogoutButton } from "@/features/identity/components/logout-button";
+import { useUnreadCount } from "@/features/notifications/admin/data";
 import { withLocale, type Locale } from "@/i18n/config";
 import { adminTexts, type AdminTexts } from "@/i18n/dictionaries/admin";
 
@@ -24,10 +25,13 @@ const GROUPS: { title: Key; items: Item[] }[] = [
   { title: "commerce", items: [{ label: "overview", icon: Banknote, path: "/admin/commandes" }, { label: "offers", icon: Package, path: "/admin/offres" }] },
   { title: "invitations", items: [{ label: "overview", icon: Mail, path: "/admin/invitations" }, { label: "models", icon: SwatchBook, path: "/admin/modeles" }, { label: "access", icon: ScanLine, path: "/admin/access-control" }] },
 ];
-const BOTTOM: Item[] = [{ label: "notifications", icon: Bell }, { label: "settings", icon: Settings }];
+const NOTIFICATIONS: Item = { label: "notifications", icon: Bell, path: "/admin/notifications" };
+const SETTINGS: Item = { label: "settings", icon: Settings, path: "/admin/parametres" };
+const BOTTOM: Item[] = [NOTIFICATIONS, SETTINGS];
 
 const noSubscribe = () => () => {};
-const headerIcon = "relative flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-base border border-outline-light text-muted-light opacity-60";
+const headerIcon = "relative flex h-9 w-9 items-center justify-center rounded-base border border-outline-light text-muted-light";
+const disabledIcon = `${headerIcon} cursor-not-allowed opacity-60`;
 
 export function AdminShell({ lang, userName, children }: { lang: Locale; userName: string; children: ReactNode }) {
   const t = adminTexts(lang).shell;
@@ -41,7 +45,8 @@ export function AdminShell({ lang, userName, children }: { lang: Locale; userNam
   );
 
   const isActive = (item: Item) => (item.match ? item.match.test(pathname) : Boolean(item.path && pathname.endsWith(item.path)));
-  const current = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)].find(isActive);
+  const current = [DASHBOARD, ...GROUPS.flatMap((g) => g.items), NOTIFICATIONS, SETTINGS].find(isActive);
+  const unread = useUnreadCount(pathname);
   const group = GROUPS.find((g) => g.items.some(isActive));
   const initials = initialsOf(userName) || "SA";
 
@@ -119,8 +124,11 @@ export function AdminShell({ lang, userName, children }: { lang: Locale; userNam
               <input type="search" disabled placeholder={t.search} aria-label={t.search} className="w-full cursor-not-allowed rounded-base border border-outline-light bg-surface-lavender/40 py-gutter-xs pr-3 pl-9 text-body-sm placeholder:text-muted-light" />
             </div>
             {today && <span className="hidden rounded-base bg-surface-lavender px-gutter-sm py-gutter-xs font-mono text-mono-sm text-on-surface-lavender md:inline">{today}</span>}
-            <button type="button" disabled title={t.soon} aria-label={t.help} className={headerIcon}><CircleHelp size={18} aria-hidden="true" /></button>
-            <button type="button" disabled title={t.soon} aria-label={t.notifications} className={headerIcon}><Bell size={18} aria-hidden="true" /></button>
+            <button type="button" disabled title={t.soon} aria-label={t.help} className={disabledIcon}><CircleHelp size={18} aria-hidden="true" /></button>
+            <Link href={withLocale(lang, "/admin/notifications")} aria-label={unread ? `${t.notifications} (${unread})` : t.notifications} title={t.notifications} className={`${headerIcon} hover:text-primary`}>
+              <Bell size={18} aria-hidden="true" />
+              {unread > 0 && <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 font-label text-[10px] leading-none text-pure-white">{unread > 99 ? "99+" : unread}</span>}
+            </Link>
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-gutter-xs rounded-full border border-outline-light py-1 pr-gutter-sm pl-1 hover:bg-surface-lavender/50">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary font-label text-label-sm text-pure-white">{initials}</span>

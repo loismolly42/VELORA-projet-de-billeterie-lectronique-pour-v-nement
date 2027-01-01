@@ -1,3 +1,10 @@
-﻿export default function AboutPage() {
-    return <main><h1>À propos de VELORA</h1></main>;
+import { notFound } from "next/navigation";
+import { AboutPageContent } from "@/features/settings/public/pages";
+import { hasLocale } from "@/i18n/config";
+import { publicInfoTexts } from "@/i18n/dictionaries/public-info";
+
+export default async function AboutPage({ params }: PageProps<"/[lang]/a-propos">) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
+  return <AboutPageContent t={publicInfoTexts(lang)} />;
 }

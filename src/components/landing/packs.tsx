@@ -1,4 +1,5 @@
 import { CircleCheck } from "lucide-react";
+import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button-link";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { routes } from "@/config";
@@ -10,7 +11,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 // (GET /api/v1/packs exige aujourd'hui une authentification).
 const FEATURED_INDEX = 1;
 
-export function Packs({ t, lang }: { t: Dictionary["landing"]["packs"]; lang: Locale }) {
+export function Packs({ t, lang, termsLabel }: { t: Dictionary["landing"]["packs"]; lang: Locale; termsLabel: string }) {
   return (
     <section
       id="packs"
@@ -96,6 +97,7 @@ export function Packs({ t, lang }: { t: Dictionary["landing"]["packs"]; lang: Lo
             );
           })}
         </div>
+        <Link href={withLocale(lang, "/conditions-de-vente")} className="self-center font-label text-label-md text-primary-purple underline">{termsLabel}</Link>
       </div>
     </section>
   );

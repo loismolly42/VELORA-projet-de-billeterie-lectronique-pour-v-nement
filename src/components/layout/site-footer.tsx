@@ -1,8 +1,10 @@
-import { Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
-import { contactInfo, footerNavIds, mainNavItems, usefulLinkItems } from "@/config";
+import { Suspense } from "react";
+import { footerNavIds, mainNavItems, usefulLinkItems } from "@/config";
 import { withLocale, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import type { PublicInfoTexts } from "@/i18n/dictionaries/public-info";
+import { ContactList } from "@/features/settings/public/contact-list";
 import { Logo } from "./logo";
 
 const socialLinkClass =
@@ -40,9 +42,10 @@ type SiteFooterProps = {
   lang: Locale;
   t: Dictionary["footer"];
   navLabels: Dictionary["nav"]["items"];
+  info: PublicInfoTexts;
 };
 
-export function SiteFooter({ lang, t, navLabels }: SiteFooterProps) {
+export function SiteFooter({ lang, t, navLabels, info }: SiteFooterProps) {
   const navLinks = mainNavItems
     .filter((item) => footerNavIds.includes(item.id))
     .map((item) => ({ key: item.id, label: navLabels[item.id], href: withLocale(lang, item.href) }));
@@ -50,6 +53,11 @@ export function SiteFooter({ lang, t, navLabels }: SiteFooterProps) {
     key: item.id,
     label: t.useful[item.id],
     href: withLocale(lang, item.href),
+  }));
+  const pageLinks = (["about", "contact", "sales"] as const).map((key) => ({
+    key,
+    label: info.links[key],
+    href: withLocale(lang, { about: "/a-propos", contact: "/contact", sales: "/conditions-de-vente" }[key]),
   }));
   const contactHref = withLocale(lang, "/#contact");
 
@@ -87,24 +95,13 @@ export function SiteFooter({ lang, t, navLabels }: SiteFooterProps) {
           </div>
 
           <LinkColumn title={t.navigation} links={navLinks} className="lg:col-span-2" />
-          <LinkColumn title={t.usefulLinks} links={usefulLinks} className="lg:col-span-3" />
+          <LinkColumn title={t.usefulLinks} links={[...pageLinks, ...usefulLinks]} className="lg:col-span-3" />
 
           <div className="flex flex-col gap-gutter-sm lg:col-span-3">
             <h3 className="font-title text-title-md text-pure-white">{t.contact}</h3>
-            <ul className="flex flex-col gap-gutter-xs">
-              <li className="flex items-center gap-gutter-sm font-body text-body-sm text-lavender">
-                <Mail size={18} className="text-bright-violet" aria-hidden="true" />
-                <span>{contactInfo.email}</span>
-              </li>
-              <li className="flex items-center gap-gutter-sm font-body text-body-sm text-lavender">
-                <Phone size={18} className="text-bright-violet" aria-hidden="true" />
-                <span className="tabular-nums">{contactInfo.phone}</span>
-              </li>
-              <li className="flex items-center gap-gutter-sm font-body text-body-sm text-lavender">
-                <MapPin size={18} className="text-bright-violet" aria-hidden="true" />
-                <span>{t.address}</span>
-              </li>
-            </ul>
+            <Suspense fallback={<p className="font-body text-body-sm text-lavender">{info.loading}</p>}>
+              <ContactList t={info} tone="dark" />
+            </Suspense>
           </div>
         </div>
 

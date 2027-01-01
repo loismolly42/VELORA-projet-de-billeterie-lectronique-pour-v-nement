@@ -1,5 +1,9 @@
-import { AdminPlaceholderPage } from "@/components/admin/placeholder-page";
+import { notFound } from "next/navigation";
+import { AdminSettingsScreen } from "@/features/settings/admin/settings-screen";
+import { hasLocale } from "@/i18n/config";
 
-export default function Page(props: PageProps<"/[lang]/admin/parametres">) {
-  return <AdminPlaceholderPage params={props.params} title={(d) => d.admin.sidebar.settings} />;
+export default async function AdminSettingsPage({ params }: PageProps<"/[lang]/admin/parametres">) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
+  return <AdminSettingsScreen lang={lang} />;
 }

@@ -9,6 +9,7 @@ import { createOrder, fetchAll } from "@/features/event-management/api";
 import { Badge, card, Field, fill, input, LoadState, Modal, Notice, panel, SectionTitle, smallButton } from "@/features/event-management/components/ui";
 import { parseEventDate } from "@/features/event-management/dates";
 import type { EventDashboardData, Order, Pack } from "@/features/event-management/types";
+import { SalesTermsNotice } from "@/features/settings/sales-terms-notice";
 import { useEventData } from "@/features/event-management/use-event-data";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -268,6 +269,7 @@ export function PacksScreen({ id, lang, t, userName }: Props) {
           <p className="font-body text-body-md">{fill(o.modal.text, { n: selected.quota_invitations, agents: selected.nb_agents_autorises, price: money(selected.prix, selected.devise) })}</p>
           {duplicate && <p role="alert" className="font-label text-label-md text-error">{o.modal.duplicate}</p>}
           <p className="font-body text-body-sm text-muted-light">{o.modal.note}</p>
+          <SalesTermsNotice lang={lang} t={o.modal.terms} />
           <div className="flex justify-end gap-gutter-sm">
             <button type="button" onClick={() => setChoice(null)} className="cursor-pointer rounded-full border border-outline-light px-gutter-md py-2.5 font-label text-label-md">{c.cancel}</button>
             <button type="button" disabled={sending} onClick={() => void order()} className={`${gradientButton} cursor-pointer disabled:opacity-60`}>{sending ? o.modal.sending : o.modal.confirm}</button>

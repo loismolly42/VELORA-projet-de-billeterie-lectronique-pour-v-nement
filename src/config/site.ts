@@ -31,8 +31,3 @@ export const usefulLinkItems = [
     { id: "privacy", href: "/#contact" },
     { id: "terms", href: "/#contact" },
 ] as const;
-
-export const contactInfo = {
-    email: "bonjour@velora-events.fr",
-    phone: "+33 1 86 95 00 00",
-} as const;
