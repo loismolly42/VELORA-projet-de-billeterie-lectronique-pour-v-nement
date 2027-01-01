@@ -3,6 +3,7 @@
 namespace App\Modules\InvitationManagement\Services;
 
 use App\Models\User;
+use App\Modules\AccessManagement\Services\JournalService;
 use App\Modules\InvitationManagement\Models\ModeleInvitation;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
@@ -36,7 +37,7 @@ class ModeleInvitationService
 
         return DB::transaction(function () use ($attributes): ModeleInvitation {
             $modele = ModeleInvitation::query()->create(Arr::except($attributes, 'pack_ids'))->refresh();
-            $modele->packs()->sync($attributes['pack_ids'] ?? []);
+            $this->synchroniserPacks($modele, $attributes['pack_ids'] ?? []);
 
             return $modele->load('packs');
         });
@@ -69,7 +70,7 @@ class ModeleInvitationService
             $modele->update(Arr::except($attributes, 'pack_ids'));
 
             if (array_key_exists('pack_ids', $attributes)) {
-                $modele->packs()->sync($attributes['pack_ids']);
+                $this->synchroniserPacks($modele, $attributes['pack_ids']);
             }
 
             return $modele->refresh()->load('packs');
@@ -97,6 +98,22 @@ class ModeleInvitationService
         foreach ($dossiers as $dossier) {
             Storage::disk(config('modeles.disque'))->deleteDirectory($dossier);
         }
+    }
+
+    /** @param  list<int|string>  $packIds */
+    private function synchroniserPacks(ModeleInvitation $modele, array $packIds): void
+    {
+        $changements = $modele->packs()->sync($packIds);
+
+        if ($changements['attached'] === [] && $changements['detached'] === []) {
+            return;
+        }
+
+        app(JournalService::class)->enregistrer(
+            'MODELES', 'ACCES', 'modele', $modele->id,
+            "Modèle « {$modele->nom} » : packs autorisés modifiés",
+            null, ['packs' => $modele->packs()->pluck('nom')->all()],
+        );
     }
 
     private function refuserImportManuel(): never

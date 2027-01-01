@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Modules\AccessManagement\Models\HistoriqueAction;
 use App\Modules\AccessManagement\Policies\HistoriqueActionPolicy;
+use App\Modules\AccessManagement\Services\ActionsSensibles;
 use App\Modules\AgentServices\Models\AffectationAgent;
 use App\Modules\AgentServices\Models\Agent;
 use App\Modules\AgentServices\Models\DemandeAgent;
@@ -24,6 +26,7 @@ use App\Modules\InvitationManagement\Models\Invitation;
 use App\Modules\InvitationManagement\Models\ModeleInvitation;
 use App\Modules\InvitationManagement\Policies\InvitationPolicy;
 use App\Modules\InvitationManagement\Policies\ModeleInvitationPolicy;
+use App\Modules\Notifications\Services\AlerteService;
 use App\Modules\Organization\Models\Organisation;
 use App\Modules\Organization\Policies\OrganisationPolicy;
 use App\Modules\Payments\Models\Paiement;
@@ -69,5 +72,34 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ModeleInvitation::class, ModeleInvitationPolicy::class);
         Gate::policy(Invitation::class, InvitationPolicy::class);
         Gate::policy(Billet::class, BilletPolicy::class);
+
+        $this->alertes();
+        ActionsSensibles::observer();
+    }
+
+    /** Événements métier qui produisent une notification pour les administrateurs. */
+    private function alertes(): void
+    {
+        $alertes = fn (): AlerteService => app(AlerteService::class);
+
+        User::created(fn (User $user) => $alertes()->compteCree($user));
+        DemandeAgent::created(fn (DemandeAgent $demande) => $alertes()->demandeAgents($demande));
+        Commande::created(function (Commande $commande) use ($alertes): void {
+            if ($commande->statut === 'EN_ATTENTE') {
+                $alertes()->commandeEnAttente($commande);
+            }
+        });
+        Paiement::created(function (Paiement $paiement) use ($alertes): void {
+            if ($paiement->statut === 'PAYE') {
+                $alertes()->paiementConfirme($paiement);
+            }
+        });
+        Evenement::updated(function (Evenement $evenement) use ($alertes): void {
+            if ($evenement->wasChanged('statut')
+                && Evenement::statutAnnule($evenement->statut)
+                && ! Evenement::statutAnnule($evenement->getRawOriginal('statut'))) {
+                $alertes()->evenementAnnule($evenement);
+            }
+        });
     }
 }

@@ -48,7 +48,7 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user, UserService $users): UserResource
     {
-        $users->update($user, $request->validated());
+        $users->update($user, $request->validated(), $request->user());
 
         return new UserResource($user->fresh()->load('roles'));
     }

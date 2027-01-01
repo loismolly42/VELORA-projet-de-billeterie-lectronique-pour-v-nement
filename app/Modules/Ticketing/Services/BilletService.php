@@ -7,6 +7,7 @@ use App\Modules\Commercial\Services\DroitsEvenementService;
 use App\Modules\EventManagement\Models\Evenement;
 use App\Modules\EventManagement\Services\EventAccessService;
 use App\Modules\InvitationManagement\Models\Invitation;
+use App\Modules\Notifications\Services\AlerteService;
 use App\Modules\Ticketing\Models\Billet;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -18,6 +19,7 @@ class BilletService
     public function __construct(
         private readonly EventAccessService $eventAccess,
         private readonly DroitsEvenementService $droits,
+        private readonly AlerteService $alertes,
     ) {}
 
     public function paginate(User $user, int $perPage): LengthAwarePaginator
@@ -123,6 +125,10 @@ class BilletService
                 'date_heure_scan' => $scannedAt,
                 'created_at' => $scannedAt,
             ]);
+
+            if ($result === 'DEJA_UTILISE') {
+                $this->alertes->billetDejaUtilise($billet);
+            }
 
             return [
                 'resultat' => $result,

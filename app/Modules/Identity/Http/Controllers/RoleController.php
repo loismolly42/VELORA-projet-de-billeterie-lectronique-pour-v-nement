@@ -26,7 +26,7 @@ class RoleController extends Controller
     /**
      * Afficher un rôle.
      */
-    public function show(Role $role): JsonResponse
+    public function show(Role $role): RoleResource
     {
         return new RoleResource($role->load('permissions')->loadCount('users'));
     }

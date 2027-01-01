@@ -15,6 +15,9 @@ class HistoriqueActionResource extends JsonResource
         return [
             'id' => $this->id,
             'user_id' => $this->user_id,
+            'administrateur' => $this->whenLoaded('user', fn () => $this->user
+                ? trim($this->user->prenom.' '.$this->user->nom)
+                : ($this->nouvelles_valeurs['auteur'] ?? null)),
             'action' => $this->action,
             'module' => $this->module,
             'entite_type' => $this->entite_type,

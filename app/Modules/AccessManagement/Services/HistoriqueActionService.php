@@ -13,7 +13,7 @@ class HistoriqueActionService
      */
     public function paginate(User $user, array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = HistoriqueAction::query()->with('user')->latest('created_at');
+        $query = HistoriqueAction::query()->with('user')->latest('created_at')->latest('id');
 
         if (! $user->hasRole('ADMIN')) {
             $query->where('user_id', $user->id);

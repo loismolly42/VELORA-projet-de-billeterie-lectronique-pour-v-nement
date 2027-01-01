@@ -26,7 +26,7 @@ class PermissionController extends Controller
     /**
      * Afficher une permission.
      */
-    public function show(Permission $permission): JsonResponse
+    public function show(Permission $permission): PermissionResource
     {
         return new PermissionResource($permission->load('roles'));
     }

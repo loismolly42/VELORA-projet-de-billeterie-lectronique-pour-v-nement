@@ -13,6 +13,7 @@ use App\Modules\GuestManagement\Http\Controllers\InviteController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\PermissionController;
 use App\Modules\Identity\Http\Controllers\RoleController;
+use App\Modules\Identity\Http\Controllers\SecuriteController;
 use App\Modules\Identity\Http\Controllers\UserController;
 use App\Modules\Identity\Http\Resources\UserResource;
 use App\Modules\InvitationManagement\Http\Controllers\FichierModeleController;
@@ -20,8 +21,11 @@ use App\Modules\InvitationManagement\Http\Controllers\InvitationController;
 use App\Modules\InvitationManagement\Http\Controllers\ModeleInvitationController;
 use App\Modules\InvitationManagement\Http\Controllers\ModeleVersionController;
 use App\Modules\InvitationManagement\Http\Controllers\PublicInvitationController;
+use App\Modules\Notifications\Http\Controllers\NotificationController;
+use App\Modules\Notifications\Http\Controllers\PreferenceController;
 use App\Modules\Organization\Http\Controllers\OrganisationController;
 use App\Modules\Payments\Http\Controllers\PaiementController;
+use App\Modules\Settings\Http\Controllers\ParametreController;
 use App\Modules\Ticketing\Http\Controllers\BilletController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +38,9 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
+
+    // Coordonnées et conditions de vente publiées.
+    Route::get('/public/parametres', [ParametreController::class, 'show']);
 
     // Invité sans compte : accès limité à sa propre invitation par son jeton.
     Route::middleware('throttle:invitation-publique')->prefix('public/invitations/{jeton}')->group(function () {
@@ -52,6 +59,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/user', function (Request $request) {
             return new UserResource($request->user()->load('roles'));
         });
+
+        // Sécurité du compte connecté
+        Route::put('/mot-de-passe', [SecuriteController::class, 'motDePasse'])
+            ->middleware('throttle:5,1');
+        Route::get('/sessions', [SecuriteController::class, 'sessions']);
+        Route::post('/sessions/deconnecter-autres', [SecuriteController::class, 'deconnecterAutres']);
 
         // Organisations et événements
         Route::apiResource('/organisations', OrganisationController::class);
@@ -126,8 +139,20 @@ Route::prefix('v1')->group(function () {
             ->only(['index', 'show'])
             ->parameters(['paiements' => 'paiement']);
 
+        // Notifications de l'utilisateur connecté
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/marquer-lues', [NotificationController::class, 'marquerLues']);
+        Route::patch('/notifications/{notification}', [NotificationController::class, 'update'])
+            ->whereUuid('notification');
+        Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])
+            ->whereUuid('notification');
+
         // Administration
         Route::middleware('admin')->group(function () {
+            Route::put('/parametres', [ParametreController::class, 'update']);
+            Route::get('/parametres/regles', [ParametreController::class, 'regles']);
+            Route::get('/notifications/preferences', [PreferenceController::class, 'show']);
+            Route::put('/notifications/preferences', [PreferenceController::class, 'update']);
             Route::apiResource('/users', UserController::class);
             Route::apiResource('/roles', RoleController::class);
             Route::apiResource('/permissions', PermissionController::class);

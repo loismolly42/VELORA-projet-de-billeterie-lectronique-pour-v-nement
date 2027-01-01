@@ -272,7 +272,7 @@ class DroitsEvenementApiTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->billet($invitation)->assertCreated();
         $this->affecter($this->utilisateur('AGENT'))->assertCreated();
-        $this->assertDatabaseCount('historique_actions', 0);
+        $this->assertDatabaseMissing('historique_actions', ['module' => 'DROITS']);
     }
 
     public function test_les_demandes_de_service_d_agents_restent_ouvertes_sans_commande(): void

@@ -11,7 +11,7 @@ final class Personnes
     public const MAXIMUM = 100;
 
     /** Valeur retenue quand aucune place n'est déclarée. */
-    private const PAR_DEFAUT = ['COUPLE' => 2, 'FAMILLE' => 4];
+    public const PAR_DEFAUT = ['COUPLE' => 2, 'FAMILLE' => 4];
 
     /**
      * @param  array<string, mixed>|null  $personnalisation

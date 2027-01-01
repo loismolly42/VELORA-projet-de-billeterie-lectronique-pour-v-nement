@@ -2,12 +2,15 @@
 
 namespace App\Modules\Identity\Services;
 
+use App\Modules\AccessManagement\Services\JournalService;
 use App\Modules\Identity\Models\Role;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class RoleService
 {
+    public function __construct(private readonly JournalService $journal) {}
+
     public function paginate(int $perPage): LengthAwarePaginator
     {
         return Role::query()
@@ -27,7 +30,7 @@ class RoleService
             unset($attributes['permission_ids']);
 
             $role = Role::create($attributes);
-            $role->permissions()->sync($permissionIds);
+            $this->synchroniserPermissions($role, $permissionIds);
 
             return $role->refresh()->load('permissions');
         });
@@ -45,11 +48,28 @@ class RoleService
             $role->update($attributes);
 
             if ($permissionIds !== null) {
-                $role->permissions()->sync($permissionIds);
+                $this->synchroniserPermissions($role, $permissionIds);
             }
 
             return $role->fresh()->load('permissions');
         });
+    }
+
+    /** @param  list<int|string>  $permissionIds */
+    private function synchroniserPermissions(Role $role, array $permissionIds): void
+    {
+        $avant = $role->permissions()->pluck('code')->all();
+        $changements = $role->permissions()->sync($permissionIds);
+
+        if ($changements['attached'] === [] && $changements['detached'] === []) {
+            return;
+        }
+
+        $this->journal->enregistrer(
+            'UTILISATEURS', 'PERMISSIONS', 'role', $role->id,
+            "Rôle « {$role->nom} » : permissions modifiées",
+            ['permissions' => $avant], ['permissions' => $role->permissions()->pluck('code')->all()],
+        );
     }
 
     public function delete(Role $role): void
